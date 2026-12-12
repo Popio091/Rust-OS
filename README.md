@@ -69,3 +69,14 @@ npm start
 Open `http://127.0.0.1:3000`.
 
 Local development still uses the local `data/` directory and the default development passwords (`God` for Host, `User` for User) unless environment variables override them.
+
+## Mobile
+
+The site adapts to phones and tablets automatically (viewport width ≤ 820px, or screen height ≤ 500px for landscape phones):
+
+- Windows open fullscreen instead of floating.
+- Desktop icons open with a single tap (mouse users still double-click).
+- The Database shows one pane at a time: the folder list, then the opened folder, with a **← List** button to go back.
+- Tap targets and text fields are enlarged (16px fields so iOS doesn't zoom in on focus).
+
+The breakpoint appears twice and must stay in sync: the `@media` rule in the stylesheet and `mobileLayout` in the script.
