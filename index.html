@@ -1,60 +1,1462 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>RustOS Desktop</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #008080; overflow: hidden; height: 100vh; }
-        .desktop { width: 100vw; height: calc(100vh - 40px); position: relative; padding: 10px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 15px; }
-        .icon { width: 75px; text-align: center; color: white; text-shadow: 1px 1px 2px black; cursor: pointer; user-select: none; }
-        .icon img { width: 48px; height: 48px; display: block; margin: 0 auto 5px auto; }
-        .taskbar { height: 40px; background: #c0c0c0; border-top: 2px solid #fff; display: flex; align-items: center; padding: 0 5px; position: fixed; bottom: 0; width: 100%; z-index: 9999; }
-        .start-btn { padding: 4px 10px; font-weight: bold; background: #c0c0c0; border: 2px solid; border-color: #fff #808080 #808080 #fff; cursor: pointer; }
-        .window { position: absolute; width: 600px; height: 400px; background: #c0c0c0; border: 2px solid; border-color: #fff #808080 #808080 #fff; display: flex; flex-direction: column; top: 50px; left: 50px; box-shadow: 2px 2px 10px rgba(0,0,0,0.5); }
-        .window-header { background: #000080; color: white; padding: 3px 6px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; cursor: move; }
-        .window-body { flex: 1; padding: 10px; overflow: auto; background: #fff; font-size: 14px; }
-        
-        /* Mobile Breakpoint rules */
-        @media screen and (max-width: 820px), screen and (max-height: 500px) and (orientation: landscape) {
-            .window {
-                top: 0 !important;
-                left: 0 !important;
-                width: 100vw !important;
-                height: calc(100vh - 40px) !important;
-                border: none !important;
-            }
-            .window-header .btn-max { display: none; }
-            input, select, textarea { font-size: 16px !important; }
-        }
-    </style>
+<meta charset="UTF-8">
+<title>Desktop</title>
+<style>
+  :root {
+    --taskbar-h: 44px;
+    --accent: #2b6ecb;
+    --desktop-blue-1: #1e5fa8;
+    --desktop-blue-2: #123a6b;
+
+    --dark-bg: #1e1e1e;
+    --dark-panel: #252526;
+    --dark-border: #3c3c3c;
+    --dark-text: #d4d4d4;
+    --dark-text-dim: #9d9d9d;
+    --dark-hover: #2a2d2e;
+    --dark-selected: #094771;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #desktop {
+    position: relative;
+    height: calc(100% - var(--taskbar-h));
+    width: 100%;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Static RustOS electric-blue wallpaper; no animated effects. */
+  /* The big blue "R" shown on the black background. Toggled by applyBackground(). */
+  #bg-watermark {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 42vmin;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: Arial, Helvetica, sans-serif;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+  }
+  #bg-watermark.visible { display: flex; }
+
+  .icons {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    z-index: 1;
+  }
+
+  .icon {
+    width: 84px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 4px;
+    border-radius: 3px;
+    cursor: default;
+    text-align: center;
+  }
+
+  .icon:hover .icon-glyph { filter: brightness(1.12); }
+
+  .icon.selected {
+    background: rgba(255,255,255,0.14);
+    outline: 1px dashed rgba(255,255,255,0.55);
+  }
+
+  .icon-glyph {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 6px;
+    pointer-events: none;
+  }
+
+  .icon-label {
+    color: #fff;
+    font-size: 12.5px;
+    line-height: 1.25;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.75);
+    pointer-events: none;
+    max-width: 84px;
+    word-wrap: break-word;
+  }
+
+  .window {
+    position: absolute;
+    min-width: 340px;
+    min-height: 220px;
+    border: 1px solid #000;
+    box-shadow: 3px 3px 14px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--dark-bg);
+    z-index: 2;
+  }
+
+  .window.hidden { display: none; }
+
+  .titlebar {
+    height: 30px;
+    background: linear-gradient(180deg, #3a3a3d 0%, #232326 100%);
+    border-bottom: 1px solid #000;
+    color: #f1f1f1;
+    display: flex;
+    align-items: center;
+    padding: 0 4px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .titlebar .title-icon { width: 16px; height: 16px; margin-right: 6px; flex-shrink: 0; }
+
+  .titlebar .title-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .win-btn {
+    width: 26px;
+    height: 22px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.06);
+    color: #eee;
+    font-size: 12px;
+    margin-left: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 2px;
+  }
+
+  .win-btn:hover { background: rgba(255,255,255,0.18); }
+  .win-btn.close:hover { background: #e81123; border-color: #e81123; }
+
+  .window-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    background: var(--dark-bg);
+  }
+
+  /* ---------- Database window ---------- */
+  .folder-sidebar {
+    width: 190px;
+    background: var(--dark-panel);
+    border-right: 1px solid var(--dark-border);
+    padding: 12px 0;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  .folder-sidebar .group-label {
+    font-size: 11px;
+    color: var(--dark-text-dim);
+    padding: 4px 14px 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .folder-item {
+    font-size: 13px;
+    padding: 8px 14px;
+    color: var(--dark-text);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+  }
+
+  .folder-item:hover { background: var(--dark-hover); }
+  .folder-item.active { background: var(--dark-selected); color: #fff; }
+  .folder-item svg { width: 20px; height: 16px; flex-shrink: 0; }
+  .folder-item.filtered-out { display: none; }
+
+  #folder-search {
+    display: block;
+    width: calc(100% - 20px);
+    margin: 0 10px 10px;
+    padding: 6px 8px;
+    background: var(--dark-bg);
+    border: 1px solid var(--dark-border);
+    color: var(--dark-text);
+    font-size: 12.5px;
+    outline: none;
+    border-radius: 2px;
+  }
+  #folder-search:focus { border-color: var(--accent); }
+
+  .category-folder-item {
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 11px 14px;
+    color: var(--dark-text);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+  }
+  .category-folder-item:hover { background: var(--dark-hover); }
+  .category-folder-item svg { width: 20px; height: 16px; flex-shrink: 0; }
+
+  .folder-back-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+    color: var(--dark-text-dim);
+    cursor: pointer;
+  }
+  .folder-back-row:hover { color: #fff; background: var(--dark-hover); }
+
+  .folder-group-empty {
+    padding: 4px 14px 12px;
+    font-size: 11.5px;
+    color: var(--dark-text-dim);
+    font-style: italic;
+  }
+
+  .char-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .char-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--dark-text-dim);
+    font-size: 13.5px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .char-panel {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .char-panel.active { display: flex; }
+
+  .char-panel-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--dark-border);
+    background: var(--dark-panel);
+    flex-shrink: 0;
+  }
+
+  .char-panel-header h2 {
+    margin: 0;
+    font-size: 15px;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .char-content {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .char-image-box {
+    width: 220px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--dark-border);
+    background: var(--dark-panel);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+
+  .char-image-frame {
+    width: 170px;
+    height: 170px;
+    border-radius: 6px;
+    background: var(--dark-bg);
+    border: 1px solid var(--dark-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .char-image-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+
+  .char-image-frame .placeholder-icon {
+    width: 70px;
+    height: 70px;
+    color: #55565a;
+  }
+
+  .char-image-filename {
+    font-size: 11.5px;
+    color: var(--dark-text-dim);
+    text-align: center;
+    word-break: break-word;
+  }
+
+  .char-text-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .text-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--dark-panel);
+    border-bottom: 1px solid var(--dark-border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .text-toolbar button {
+    font-size: 12px;
+    padding: 5px 10px;
+    background: #3a3a3c;
+    border: 1px solid #4a4a4d;
+    border-radius: 2px;
+    color: var(--dark-text);
+    cursor: pointer;
+  }
+
+  .text-toolbar button:hover:not(:disabled) { background: #464648; }
+  .text-toolbar button:disabled { cursor: not-allowed; opacity: 0.45; }
+  .text-toolbar button.fmt-bold { font-weight: 700; }
+  .text-toolbar button.fmt-italic { font-style: italic; }
+  .toolbar-divider-v { width: 1px; align-self: stretch; background: var(--dark-border); margin: 0 2px; }
+
+  .text-filename {
+    font-size: 12.5px;
+    color: var(--dark-text-dim);
+    margin-left: 4px;
+    flex: 1;
+    min-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  textarea.char-textarea {
+    flex: 1;
+    resize: none;
+    border: none;
+    outline: none;
+    background: var(--dark-bg);
+    color: var(--dark-text);
+    font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding: 16px;
+  }
+
+  textarea.char-textarea::placeholder { color: var(--dark-text-dim); }
+
+  .char-rendered {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--dark-bg);
+    color: var(--dark-text);
+    font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding: 16px;
+    white-space: pre-wrap;
+    cursor: text;
+  }
+  .char-rendered table {
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 8px 0 14px;
+    max-width: 100%;
+    white-space: normal;
+    font-family: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
+  }
+  .char-rendered th, .char-rendered td {
+    border: 1px solid var(--dark-border);
+    padding: 6px 9px;
+    text-align: left;
+    vertical-align: top;
+    min-width: 70px;
+  }
+  .char-rendered th { background: var(--dark-panel); color: #fff; }
+  .char-rendered tr:nth-child(even) td { background: rgba(255,255,255,0.025); }
+  .rendered-empty { color: var(--dark-text-dim); font-style: italic; }
+  .item-link {
+    color: #6db2ff;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .item-link:hover { color: #9ecbff; background: rgba(109,178,255,0.12); }
+  .item-link-broken {
+    color: var(--dark-text-dim);
+    text-decoration: underline dashed;
+    cursor: help;
+  }
+  .text-toolbar button.active-preview { background: var(--dark-selected); border-color: var(--accent); color: #fff; }
+
+  .status-bar {
+    height: 22px;
+    background: var(--dark-panel);
+    border-top: 1px solid var(--dark-border);
+    font-size: 11px;
+    color: var(--dark-text-dim);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Taskbar ---------- */
+  #taskbar {
+    height: var(--taskbar-h);
+    background: linear-gradient(180deg, rgba(2,17,40,.96) 0%, rgba(0,5,16,.98) 100%);
+    border-top: 1px solid #075cb8;
+    border-top: 1px solid #000;
+    display: flex;
+    align-items: stretch;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  #start-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    cursor: default;
+    font-weight: 600;
+    background: transparent;
+  }
+
+  #start-btn:hover { background: rgba(255,255,255,0.1); }
+  #start-btn .start-logo { width: 20px; height: 20px; display: block; }
+
+  .taskbar-divider {
+    width: 1px;
+    background: rgba(255,255,255,0.15);
+    margin: 8px 4px;
+  }
+
+  #taskbar-items { display: flex; align-items: stretch; flex: 1; }
+
+  .taskbar-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 14px;
+    cursor: default;
+    border-left: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.06);
+  }
+
+  .taskbar-item.active {
+    background: rgba(255,255,255,0.18);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .taskbar-item img, .taskbar-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  #clock {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    font-size: 12px;
+    border-left: 1px solid rgba(255,255,255,0.15);
+    white-space: nowrap;
+  }
+
+  /* ---------- Login / account UI ---------- */
+  #login-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  /* Same blue "R" watermark as the black desktop background, shown behind the login card. */
+  #login-screen::before {
+    content: 'R';
+    position: absolute;
+    font-size: 46vmin;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  #login-card { position: relative; width:340px; background:var(--dark-panel); border:1px solid #000; box-shadow:0 8px 30px rgba(0,0,0,.5); padding:24px; color:var(--dark-text); }
+  #login-card h1 { margin:0 0 6px; color:#fff; font-size:22px; }
+  #login-card p { margin:0 0 18px; color:var(--dark-text-dim); font-size:12px; }
+  #login-card label { display:block; margin:10px 0 5px; font-size:12px; }
+  #login-card input { width:100%; padding:9px; background:var(--dark-bg); color:#fff; border:1px solid var(--dark-border); outline:none; }
+  .account-select { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 12px; }
+  .account-option { padding:10px; background:#303033; color:#ddd; border:1px solid #4a4a4d; cursor:pointer; text-align:left; }
+  .account-option:hover { background:#3b3b3e; }
+  .account-option.selected { background:#094771; border-color:#2b6ecb; color:#fff; }
+  .account-option strong { display:block; font-size:13px; }
+  .account-option span { display:block; margin-top:3px; font-size:10px; color:#aaa; }
+  .account-option.selected span { color:#d6e8ff; }
+  #start-menu { position:fixed; left:8px; bottom:52px; z-index:100000; width:min(520px,calc(100vw - 16px)); display:none; grid-template-columns:minmax(210px,1fr) minmax(170px,.9fr); gap:12px; padding:12px; color:#e6f0ff; background:rgba(3,12,29,.94); border:1px solid #087bff; border-radius:10px; box-shadow:0 12px 40px rgba(0,20,60,.65); backdrop-filter:blur(14px); }
+  #start-menu.open { display:grid; }
+  .start-left,.start-right { min-width:0; }
+  .start-user { display:flex; align-items:center; gap:10px; padding:7px 6px 13px; border-bottom:1px solid rgba(0,174,255,.35); margin-bottom:8px; }
+  .start-logo-large { width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border:1px solid #00bfff;border-radius:50%;color:#00bfff;font-size:29px;font-weight:800;text-shadow:0 0 12px #008cff; }
+  .start-user small { display:block;color:#70baff;margin-top:3px;font-size:11px; }
+  .start-menu-action { display:flex;align-items:center;gap:9px;width:100%;padding:9px 8px;margin:3px 0;background:transparent;border:1px solid transparent;border-radius:5px;color:#dceaff;cursor:pointer;text-align:left;font-size:12px; }
+  .start-menu-action:hover { background:rgba(0,110,255,.22);border-color:#087bff; }
+  .start-menu-action .start-menu-icon { width:22px;text-align:center;color:#35c8ff;font-size:16px; }
+  .start-section-title { font-size:11px;color:#69b8ff;text-transform:uppercase;letter-spacing:1px;padding:5px 3px; }
+  .start-right { border-left:1px solid rgba(0,174,255,.28);padding-left:12px; }
+  #background-menu { display:none; padding:2px 0 8px; }
+  #background-menu.open { display:block; }
+  #background-menu h3 { margin:0 0 7px; font-size:11px; color:#79c5ff; font-weight:normal; }
+  .bg-choice { display:flex; align-items:center; gap:8px; width:100%; padding:8px; margin:5px 0; background:#303033; border:1px solid #4a4a4d; color:#ddd; cursor:pointer; text-align:left; }
+  .bg-choice:hover { background:#3b3b3e; }
+  .bg-swatch { width:24px; height:18px; border:1px solid #666; display:inline-block; }
+  #login-btn { width:100%; margin-top:16px; padding:9px; border:1px solid #4a4a4d; background:#3a3a3c; color:#fff; cursor:pointer; }
+  #login-btn:hover { background:#464648; }
+  #login-error { min-height:16px; margin-top:10px; color:#ff7b7b; font-size:12px; }
+  #account-area { margin-left:auto; display:flex; align-items:center; gap:8px; padding:0 12px; font-size:12px; }
+  .upload-row { display:none; gap:6px; padding:8px 12px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); align-items:center; }
+  .autosave-toggle { display:flex; align-items:center; gap:5px; margin-left:auto; font-size:12px; color:var(--dark-text); cursor:pointer; }
+  .autosave-toggle input { cursor:pointer; }
+  .text-toolbar button.unsaved {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .text-toolbar button.unsaved:hover:not(:disabled) { background: #3a7fd9; }
+  .upload-row.visible { display:flex; }
+  .upload-row button { font-size:12px; padding:5px 10px; background:#3a3a3c; border:1px solid #4a4a4d; color:var(--dark-text); cursor:pointer; }
+  .upload-row input { font-size:12px; color:var(--dark-text); max-width:230px; }
+
+</style>
 </head>
 <body>
-    <div class="desktop" id="desktop">
-        <div class="icon" onclick="openWindow('database')">
-            <div style="font-size:36px;">📁</div>
-            <span>Database</span>
+<div id="login-screen">
+  <form id="login-card">
+    <h1>RustOS</h1><p>Sign in to access the Database.</p>
+    <label>Account</label>
+    <div class="account-select">
+      <button type="button" class="account-option selected" data-account="Host"><strong>Host</strong><span>Editor</span></button>
+      <button type="button" class="account-option" data-account="User"><strong>User</strong><span>Read only</span></button>
+    </div>
+    <input id="username" autocomplete="username" value="Host" hidden required>
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <button id="login-btn" type="submit">Sign In</button>
+    <div id="login-error"></div>
+  </form>
+</div>
+
+
+<div id="desktop">
+  <div id="bg-watermark">R</div>
+
+  <div class="icons">
+    <div class="icon" id="icon-google" tabindex="0">
+      <svg class="icon-glyph" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="20" fill="#fff"/>
+        <path fill="#4285F4" d="M43.6 24.2c0-1.5-.1-3-.4-4.4H24v8.4h11c-.5 2.6-1.9 4.8-4.1 6.3v5.2h6.6c3.9-3.6 6.1-8.9 6.1-15.5z"/>
+        <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.2c-1.8 1.2-4.2 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3C9.2 39.5 16 44 24 44z"/>
+        <path fill="#FBBC05" d="M12.6 27.5c-.4-1.2-.6-2.5-.6-3.5s.2-2.3.6-3.5v-5.3H5.8C4.4 17.9 3.6 20.9 3.6 24s.8 6.1 2.2 8.8z"/>
+        <path fill="#EA4335" d="M24 11.6c3 0 5.6 1 7.7 3l5.8-5.8C34.1 5.4 29.5 3.5 24 3.5c-8 0-14.8 4.5-18.2 11.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/>
+      </svg>
+      <div class="icon-label">Google</div>
+    </div>
+
+    <div class="icon" id="icon-database" tabindex="0">
+      <svg class="icon-glyph" viewBox="0 0 48 48">
+        <ellipse cx="24" cy="10" rx="16" ry="6" fill="#4fc3f7"/>
+        <path fill="#29b6f6" d="M8 10v10c0 3.3 7.2 6 16 6s16-2.7 16-6V10c0 3.3-7.2 6-16 6S8 13.3 8 10z"/>
+        <path fill="#039be5" d="M8 20v10c0 3.3 7.2 6 16 6s16-2.7 16-6V20c0 3.3-7.2 6-16 6S8 23.3 8 20z"/>
+        <path fill="#0277bd" d="M8 30v6c0 3.3 7.2 6 16 6s16-2.7 16-6v-6c0 3.3-7.2 6-16 6S8 33.3 8 30z"/>
+      </svg>
+      <div class="icon-label">Database</div>
+    </div>
+  </div>
+
+  <!-- Database Window -->
+  <div class="window hidden" id="window-database" style="left: 160px; top: 70px; width: 760px; height: 480px;">
+    <div class="titlebar">
+      <svg class="title-icon" viewBox="0 0 48 48">
+        <ellipse cx="24" cy="10" rx="16" ry="6" fill="#4fc3f7"/>
+        <path fill="#29b6f6" d="M8 10v10c0 3.3 7.2 6 16 6s16-2.7 16-6V10c0 3.3-7.2 6-16 6S8 13.3 8 10z"/>
+        <path fill="#039be5" d="M8 20v10c0 3.3 7.2 6 16 6s16-2.7 16-6V20c0 3.3-7.2 6-16 6S8 23.3 8 20z"/>
+        <path fill="#0277bd" d="M8 30v6c0 3.3 7.2 6 16 6s16-2.7 16-6v-6c0 3.3-7.2 6-16 6S8 33.3 8 30z"/>
+      </svg>
+      <div class="title-text">Database</div>
+      <div class="win-btn" data-action="minimize" data-target="database">&#x2013;</div>
+      <div class="win-btn" data-action="maximize" data-target="database">&#x25a1;</div>
+      <div class="win-btn close" data-action="close" data-target="database">&#x2715;</div>
+    </div>
+    <div class="window-body">
+      <!-- Folder lists are built by renderDatabaseItems() from the CATEGORIES array in the
+           script below. To add an entry: add it to the right category's array (or a new
+           category to CATEGORIES) AND to the flat ITEM_KEYS array near the top of
+           server.js, then redeploy. No HTML changes needed. -->
+      <div class="folder-sidebar">
+        <div id="folder-root">
+          <div class="group-label">Database</div>
+          <!-- Category root buttons appended here by renderDatabaseItems() -->
         </div>
+
+        <div id="folder-category-view" style="display:none;">
+          <div class="folder-back-row" id="folder-back-btn">&larr; Back</div>
+          <input type="text" id="folder-search" placeholder="Search&hellip;" autocomplete="off">
+          <div class="group-label" id="category-view-label">Characters</div>
+          <!-- Per-category item containers appended here by renderDatabaseItems() -->
+          <div class="folder-group-empty" id="folder-empty-msg" style="display:none;"></div>
+          <div class="folder-group-empty" id="folder-no-results" style="display:none;">No matches.</div>
+        </div>
+      </div>
+
+      <div class="char-area" id="char-area">
+        <div class="upload-row" id="upload-row"><button id="upload-text-btn">Upload Text</button><button id="upload-image-btn">Upload Image</button><input id="upload-file" type="file" hidden><label class="autosave-toggle"><input type="checkbox" id="autosave-toggle"> Autosave</label></div>
+        <div class="char-empty" id="char-empty">Choose a category, then a folder.</div>
+        <!-- Item panels are appended here by renderDatabaseItems() -->
+      </div>
     </div>
-    <div class="taskbar">
-        <button class="start-btn">Start</button>
+    <div class="status-bar" id="db-statusbar">Ready</div>
+  </div>
+
+</div>
+
+<div id="taskbar">
+  <button id="start-btn" type="button" aria-label="Open RustOS Start Menu" aria-expanded="false" style="border:0;color:#fff;">
+    <svg class="start-logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="rustR" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00e5ff"/><stop offset="1" stop-color="#075bff"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="8" fill="#03132c" stroke="#008cff"/><path d="M9 8h15c7 0 9 9 2 12l6 12h-9l-5-10h-3l-3 10H5l5-17h12c2 0 2-3 0-3H9z" fill="url(#rustR)" stroke="#6beaff" stroke-width=".6"/></svg>
+  </button>
+  <div class="taskbar-divider"></div>
+  <div id="taskbar-items"></div>
+  <div id="account-area"><span id="account-name"></span></div>
+  <div id="clock"></div>
+</div>
+<div id="start-menu" aria-hidden="true">
+  <div class="start-left">
+    <div class="start-user"><div class="start-logo-large">R</div><div><strong id="start-menu-account">RustOS</strong><small id="start-menu-role">Account</small></div></div>
+    <div class="start-section-title">RustOS</div>
+    <button class="start-menu-action" id="start-database"><span class="start-menu-icon">▤</span>Database <span style="margin-left:auto">›</span></button>
+    <button class="start-menu-action" id="start-characters"><span class="start-menu-icon">♙</span>Characters</button>
+    <button class="start-menu-action" id="start-artifacts"><span class="start-menu-icon">◇</span>Artifacts</button>
+    <button class="start-menu-action" id="start-verses"><span class="start-menu-icon">◎</span>Verses</button>
+    <button class="start-menu-action" id="start-transformations"><span class="start-menu-icon">ϟ</span>Transformations</button>
+    <button class="start-menu-action" id="logout-btn" style="margin-top:12px;border-top:1px solid rgba(0,174,255,.3);padding-top:12px;color:#ff7a91"><span class="start-menu-icon" style="color:#ff5d78">⏻</span>Log Out</button>
+  </div>
+  <div class="start-right">
+    <div class="start-section-title">Quick Settings</div>
+    <button class="start-menu-action" id="background-btn" type="button"><span class="start-menu-icon">▧</span>Background options</button>
+    <div id="background-menu"><h3>Choose desktop background</h3>
+      <button class="bg-choice" data-bg="black"><span class="bg-swatch" style="background:#000"></span> Black</button>
+      <button class="bg-choice" data-bg="blue"><span class="bg-swatch" style="background:linear-gradient(160deg,#1e5fa8,#123a6b)"></span> Blue</button>
+      <button class="bg-choice" data-bg="rustos"><span class="bg-swatch" style="background:linear-gradient(135deg,#020817,#006dff,#00d9ff)"></span> RustOS Electric</button>
     </div>
+    <div class="start-section-title" style="margin-top:8px">System</div>
+    <div style="padding:6px 3px;color:#7fbfff;font-size:11px;line-height:1.8">RustOS Desktop<br>Static electric-blue theme</div>
+  </div>
+</div>
 
-    <script>
-        const UPDATELOG = [
-            { id: 1, title: 'v1.1 Mobile & Multi-User Release', date: '2026-12-12', content: 'Added mobile responsive view, Host update privileges, and read-only User access.' }
-        ];
+<script src="config.js"></script>
+<script>
+const API_BASE = (window.RUSTOS_API_BASE || '').replace(/\/$/, '');
+const desktop = document.getElementById('desktop');
+const taskbarItems = document.getElementById('taskbar-items');
+const icons = document.querySelectorAll('.icon');
 
-        const CATEGORIES = [
-            { id: 'updatelog', label: 'Update Log', items: UPDATELOG },
-            { id: 'apps', label: 'Applications', items: [] },
-            { id: 'documents', label: 'Documents', items: [] }
-        ];
+// ---- Characters shown in the Database window. ----
+// To add a character: add one entry here, add the matching key to the
+// CHARACTERS array near the top of server.js, then redeploy.
+const CHARACTERS = [
+  { key: 'goku', label: 'Goku' },
+  { key: 'sonic', label: 'Sonic T. Hedgehog' },
+  { key: 'goodwire', label: 'Goodwire' },
+  { key: 'fg', label: 'FG' },
+  { key: 'rustthedgehog', label: '"Rust" T. Hedgehog' },
+  { key: 'bryce', label: 'Bryce' },
+  { key: 'milessa', label: 'Milessa' },
+  { key: 'flow', label: 'Flow T. Hedgehog' },
+  { key: 'tempest', label: 'Tempest T. Hedgehog' },
+  { key: 'tempestpendragon', label: 'Tempest Pendragon' },
+  { key: 'artorius', label: 'Artorius T. Cat' },
+  { key: 'comet', label: 'Comet T. Hedgehog' },
+  { key: 'fluxen', label: 'Fluxen T. Hedgehog' },
+  { key: 'takuya', label: 'Takuya (Mordred)' },
+  { key: 'takeru', label: 'Takeru' },
+  { key: 'dawn', label: 'Dawn' },
+  { key: 'dusk', label: 'Dusk' },
+  { key: 'sorin', label: 'Sorin' },
+  { key: 'thedoctor', label: 'The Doctor' },
+  { key: 'tinitus', label: 'Tinitus' },
+  { key: 'lindoz', label: 'Lindoz' },
+  { key: 'smudger', label: 'Smudger' },
+  { key: 'db', label: 'DB' },
+  { key: 'crimson', label: 'Crimson T. Hedgehog' },
+  { key: 'mitis', label: 'Mitis' },
+  { key: 'gareth', label: 'Gareth' },
+  { key: 'gawain', label: 'Gawain' },
+  { key: 'agravain', label: 'Agravain' },
+  { key: 'apricity', label: 'Apricity T. Cat' },
+  { key: 'kurotsuki', label: 'Kurotsuki' },
+  { key: 'sable', label: 'Sable' },
+  { key: 'kirby', label: 'Kirby' },
+  { key: 'shadow', label: 'Shadow T. Hedgehog' },
+  { key: 'knuckles', label: 'Knuckles' },
+  { key: 'tails', label: 'Tails' },
+  { key: 'cream', label: 'Cream' },
+  { key: 'sally', label: 'Sally' },
+  { key: 'vanilla', label: 'Vanilla' },
+  { key: 'amy', label: 'Amy' },
+  { key: 'big', label: 'Big' },
+  { key: 'silver', label: 'Silver' },
+  { key: 'blaze', label: 'Blaze' },
+  { key: 'pokedex', label: 'Pokédex' }
+];
 
-        function openWindow(id) {
-            alert("Opening window: " + id);
-        }
-    </script>
+// ---- Artifacts shown in the Database window. Works exactly like CHARACTERS. ----
+// To add an artifact: add one entry here, add the matching key to the
+// ITEM_KEYS array near the top of server.js, then redeploy.
+const ARTIFACTS = [
+  { key: 'chaosemeralds', label: 'Chaos Emeralds' },
+  { key: 'superemeralds', label: 'Super Emeralds' },
+  { key: 'masteremerald', label: 'Master Emerald' },
+  { key: 'warprings', label: 'Warp Rings' },
+  { key: 'worldrings', label: '7 World Rings' }
+];
+
+// ---- Verses shown in the Database window. Works exactly like Characters/Artifacts. ----
+// To add a verse: add one entry here, add the matching key to the
+// ITEM_KEYS array near the top of server.js, then redeploy.
+const VERSES = [
+  { key: 'timewireb', label: 'Time Wire (B) Verse' },
+  { key: 'timewireg', label: 'Time Wire (G) Verse' },
+  { key: 'thevoid', label: 'The Void' },
+  { key: 'thewhitespace', label: 'The White Space' },
+  { key: 'pulsesquad', label: 'Pulse Squad Verse' },
+  { key: 'dragonballsuper', label: 'Dragon Ball Super' }
+];
+
+// ---- Transformations shown in the Database window. Works exactly like the others. ----
+// To add a transformation: add one entry here, add the matching key to the
+// ITEM_KEYS array near the top of server.js, then redeploy.
+const TRANSFORMATIONS = [
+  { key: 'superform', label: 'Super Form' },
+  { key: 'darkform', label: 'Dark Form' },
+  { key: 'hyperform', label: 'Hyper Form' },
+  { key: 'darkspineform', label: 'Darkspine Form' },
+  { key: 'werehog', label: 'Werehog' },
+  { key: 'excalibur', label: 'Excalibur' },
+  { key: 'knightarmor', label: 'Knight Armor' },
+  { key: 'overdrive', label: 'Overdrive' },
+  { key: 'kaioken', label: 'Kaio - ken' },
+  { key: 'ssj', label: 'SSJ' },
+  { key: 'ssj2', label: 'SSJ2' },
+  { key: 'ssj3', label: 'SSJ3' },
+  { key: 'ssj4', label: 'SSJ4 + ver.' },
+  { key: 'ssj5', label: 'SSJ5' },
+  { key: 'ssg', label: 'SSG' },
+  { key: 'ssjb', label: 'SSJB' },
+  { key: 'ssjbe', label: 'SSJBE' },
+  { key: 'uio', label: 'UIO' },
+  { key: 'mui', label: 'MUI' },
+  { key: 'ue', label: 'UE' },
+  { key: 'lssj', label: 'LSSJ' },
+  { key: 'chaoscharged', label: 'Chaos - charged' }
+];
+
+// One category = one folder in the Database's root view. To add a whole new category
+// (not just a new entry in an existing one), add another { id, label, items } object here —
+// no HTML changes needed, renderDatabaseItems() builds everything from this list.
+const CATEGORIES = [
+  { id: 'characters', label: 'Characters', items: CHARACTERS },
+  { id: 'artifacts', label: 'Artifacts', items: ARTIFACTS },
+  { id: 'verses', label: 'Verses', items: VERSES },
+  { id: 'transformations', label: 'Transformations', items: TRANSFORMATIONS }
+];
+
+// Combined list used for anything that treats every folder the same way
+// (loading, saving, autosave, formatting, permissions).
+const ALL_ITEMS = CATEGORIES.flatMap(cat => cat.items.map(i => ({ ...i, category: cat.id })));
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Turns **bold**/*italic* into real tags and %Some Name% into a clickable link to that
+// folder (matched by label, falling back to key, case-insensitively). Unmatched %refs%
+// are shown with a dashed underline so a typo is easy to spot.
+function applyInlineMarkdown(escapedText) {
+  return escapedText
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+}
+
+function findItemByNameOrKey(name) {
+  const q = name.trim().toLowerCase();
+  return ALL_ITEMS.find(i => i.label.toLowerCase() === q) || ALL_ITEMS.find(i => i.key.toLowerCase() === q);
+}
+
+function renderInlinePreview(rawText) {
+  const regex = /%([^%\n]+)%/g;
+  let lastIndex = 0, out = '', match;
+  while ((match = regex.exec(rawText)) !== null) {
+    if (match.index > lastIndex) out += applyInlineMarkdown(esc(rawText.slice(lastIndex, match.index)));
+    const name = match[1].trim();
+    const target = findItemByNameOrKey(name);
+    if (target) {
+      out += `<span class="item-link" data-target-key="${esc(target.key)}" title="Open ${esc(target.label)}">${applyInlineMarkdown(esc(name))}</span>`;
+    } else {
+      out += `<span class="item-link-broken" title="No file found named &quot;${esc(name)}&quot;">%${applyInlineMarkdown(esc(name))}%</span>`;
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < rawText.length) out += applyInlineMarkdown(esc(rawText.slice(lastIndex)));
+  return out;
+}
+
+function isMarkdownTableDivider(line) {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  return cells.length > 0 && cells.every(cell => /^\s*:?-{3,}:?\s*$/.test(cell));
+}
+
+function splitMarkdownTableRow(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+}
+
+function renderPreviewHTML(text) {
+  if (!text) return '';
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length;) {
+    if (i + 1 < lines.length && lines[i].includes('|') && isMarkdownTableDivider(lines[i + 1])) {
+      const headers = splitMarkdownTableRow(lines[i]);
+      const columnCount = Math.max(headers.length, splitMarkdownTableRow(lines[i + 1]).length);
+      out.push('<table><thead><tr>');
+      for (let col = 0; col < columnCount; col++) out.push('<th>' + renderInlinePreview(headers[col] || '') + '</th>');
+      out.push('</tr></thead><tbody>');
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+        const cells = splitMarkdownTableRow(lines[i]);
+        out.push('<tr>');
+        for (let col = 0; col < columnCount; col++) out.push('<td>' + renderInlinePreview(cells[col] || '') + '</td>');
+        out.push('</tr>');
+        i++;
+      }
+      out.push('</tbody></table>');
+      continue;
+    }
+    out.push(renderInlinePreview(lines[i]));
+    if (i < lines.length - 1) out.push('\n');
+    i++;
+  }
+  return out.join('');
+}
+
+function buildFolderItem(key, label) {
+  const folderBtn = document.createElement('div');
+  folderBtn.className = 'folder-item';
+  folderBtn.dataset.char = key;
+  folderBtn.innerHTML = `<svg viewBox="0 0 40 32"><path fill="#5aa6e8" d="M2 6c0-1.1.9-2 2-2h11l3 4h18c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2z"/></svg>${esc(label)}`;
+  return folderBtn;
+}
+
+function buildPanel(key, label) {
+  const panel = document.createElement('div');
+  panel.className = 'char-panel';
+  panel.id = 'panel-' + key;
+  panel.innerHTML = `
+    <div class="char-panel-header"><h2>${esc(label)}</h2></div>
+    <div class="char-content">
+      <div class="char-image-box">
+        <div class="char-image-frame">
+          <svg class="placeholder-icon" id="placeholder-${key}" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/>
+          </svg>
+          <img id="img-${key}" alt="${esc(label)}">
+        </div>
+        <div class="char-image-filename" id="image-filename-${key}">No image selected</div>
+      </div>
+      <div class="char-text-box">
+        <div class="text-toolbar">
+          <button id="open-text-${key}">Refresh</button>
+          <button id="save-text-${key}" disabled>Save</button>
+          <button id="saveas-text-${key}" disabled>Save As&hellip;</button>
+          <span class="toolbar-divider-v"></span>
+          <button id="bold-${key}" class="fmt-bold" title="Bold" disabled>B</button>
+          <button id="italic-${key}" class="fmt-italic" title="Italic" disabled>I</button>
+          <button id="list-${key}" title="Bulleted list" disabled>&bull; List</button>
+          <button id="table-${key}" title="Insert a Markdown table" disabled>Table</button>
+          <button id="stats-${key}" title="Insert the character stats template" disabled>Stats</button>
+          <span class="toolbar-divider-v"></span>
+          <button id="preview-${key}" title="Preview clickable %References%">Preview</button>
+          <span class="text-filename" id="filename-${key}">No file open</span>
+        </div>
+        <textarea class="char-textarea" id="textarea-${key}" placeholder="No text file yet for ${esc(label)}."></textarea>
+        <div class="char-rendered" id="rendered-${key}" style="display:none;"></div>
+      </div>
+    </div>`;
+  return panel;
+}
+
+function renderDatabaseItems() {
+  const area = document.getElementById('char-area');
+  const root = document.getElementById('folder-root');
+  const categoryView = document.getElementById('folder-category-view');
+  const emptyMsgEl = document.getElementById('folder-empty-msg');
+  // Sorted alphabetically by display label within each category, so new entries just need
+  // to be added to the right array below (in any order) — sidebar order is automatic.
+  const sortByLabel = (a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' });
+
+  CATEGORIES.forEach(cat => {
+    const rootBtn = document.createElement('div');
+    rootBtn.className = 'category-folder-item';
+    rootBtn.dataset.category = cat.id;
+    rootBtn.innerHTML = `<svg viewBox="0 0 40 32"><path fill="#5aa6e8" d="M2 6c0-1.1.9-2 2-2h11l3 4h18c1.1 0 2 .9 2 2v16c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2z"/></svg>${esc(cat.label)}`;
+    root.appendChild(rootBtn);
+
+    const container = document.createElement('div');
+    container.className = 'folder-group-items';
+    container.id = 'folder-sidebar-' + cat.id;
+    container.style.display = 'none';
+    categoryView.insertBefore(container, emptyMsgEl);
+
+    [...cat.items].sort(sortByLabel).forEach(({ key, label }) => {
+      container.appendChild(buildFolderItem(key, label));
+      area.appendChild(buildPanel(key, label));
+    });
+  });
+}
+renderDatabaseItems();
+
+const windows = {
+  database: {
+    el: document.getElementById('window-database'),
+    title: 'Database',
+    iconSVG: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="10" rx="16" ry="6" fill="#4fc3f7"/><path fill="#29b6f6" d="M8 10v10c0 3.3 7.2 6 16 6s16-2.7 16-6V10c0 3.3-7.2 6-16 6S8 13.3 8 10z"/><path fill="#039be5" d="M8 20v10c0 3.3 7.2 6 16 6s16-2.7 16-6V20c0 3.3-7.2 6-16 6S8 23.3 8 20z"/><path fill="#0277bd" d="M8 30v6c0 3.3 7.2 6 16 6s16-2.7 16-6v-6c0-3.3-7.2-6-16-6S8 33.3 8 30z"/></svg>`
+  }
+};
+
+let zCounter = 10, maximizedState = {}, currentUser = null, canEdit = false;
+
+// ---- Background (default: black with the blue "R" watermark) ----
+const backgroundMenu = document.getElementById('background-menu');
+const bgWatermark = document.getElementById('bg-watermark');
+function applyBackground(name) {
+  if (name === 'rustos') {
+    desktop.style.background = 'linear-gradient(rgba(0,8,24,.12),rgba(0,8,24,.12)), url("rustos-wallpaper.jpg") center center / cover no-repeat';
+  } else if (name === 'blue') {
+    desktop.style.background = 'linear-gradient(160deg, #063c85 0%, #020b24 100%)';
+  } else {
+    desktop.style.background = '#000';
+  }
+  bgWatermark.classList.toggle('visible', name === 'black');
+  localStorage.setItem('rustos_background', name);
+}
+const startButton = document.getElementById('start-btn');
+const startMenu = document.getElementById('start-menu');
+const backgroundButton = document.getElementById('background-btn');
+function closeStartMenu() {
+  startMenu.classList.remove('open'); startMenu.setAttribute('aria-hidden','true');
+  backgroundMenu.classList.remove('open'); backgroundButton.setAttribute('aria-expanded','false');
+}
+function toggleStartMenu() {
+  const willOpen = !startMenu.classList.contains('open'); closeStartMenu();
+  if (willOpen) { startMenu.classList.add('open'); startMenu.setAttribute('aria-hidden','false'); startButton.setAttribute('aria-expanded','true'); }
+  else startButton.setAttribute('aria-expanded','false');
+}
+startButton.addEventListener('click', e => { e.stopPropagation(); toggleStartMenu(); });
+startButton.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleStartMenu(); } });
+startMenu.addEventListener('click', e => e.stopPropagation());
+backgroundButton.onclick = e => { e.stopPropagation(); const show = !backgroundMenu.classList.contains('open'); backgroundMenu.classList.toggle('open',show); backgroundButton.setAttribute('aria-expanded',String(show)); };
+document.querySelectorAll('.bg-choice').forEach(b => b.onclick = () => { applyBackground(b.dataset.bg); backgroundMenu.classList.remove('open'); closeStartMenu(); });
+document.addEventListener('click', closeStartMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStartMenu(); });
+applyBackground(localStorage.getItem('rustos_background') || 'rustos');
+['database','characters','artifacts','verses','transformations'].forEach(key => {
+  const btn = document.getElementById('start-' + key);
+  if (btn) btn.addEventListener('click', () => {
+    closeStartMenu();
+    if (key === 'database') { const icon = document.getElementById('icon-database'); if (icon) icon.click(); }
+    else { const db = document.getElementById('icon-database'); if (db) db.click(); setTimeout(() => { const target = [...document.querySelectorAll('.category-folder-item, .folder-item, button')].find(el => (el.textContent || '').trim().toLowerCase() === key); if (target) target.click(); }, 100); }
+  });
+});
+
+document.querySelectorAll('.account-option').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.account-option').forEach(x => x.classList.remove('selected'));
+  b.classList.add('selected');
+  document.getElementById('username').value = b.dataset.account;
+  document.getElementById('password').focus();
+});
+
+const dbStatusbar = document.getElementById('db-statusbar');
+
+function updateClock() {
+  const n = new Date(), h = n.getHours() % 12 || 12, m = String(n.getMinutes()).padStart(2, '0'), ap = n.getHours() >= 12 ? 'PM' : 'AM', d = n.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' });
+  document.getElementById('clock').innerHTML = `<div style="text-align:right"><div>${h}:${m} ${ap}</div><div style="font-size:10px;opacity:.8">${d}</div></div>`;
+}
+updateClock();
+setInterval(updateClock, 10000);
+
+icons.forEach(i => i.addEventListener('click', e => { icons.forEach(x => x.classList.remove('selected')); i.classList.add('selected'); e.stopPropagation(); }));
+desktop.addEventListener('click', () => icons.forEach(i => i.classList.remove('selected')));
+
+function bringToFront(id) { windows[id].el.style.zIndex = ++zCounter; }
+function openWindow(id) { windows[id].el.classList.remove('hidden'); bringToFront(id); renderTaskbar(); }
+function closeWindow(id) { windows[id].el.classList.add('hidden'); renderTaskbar(); }
+function minimizeWindow(id) { closeWindow(id); }
+function toggleMaximize(id) {
+  const w = windows[id].el;
+  if (!maximizedState[id]) {
+    maximizedState[id] = { left: w.style.left, top: w.style.top, width: w.style.width, height: w.style.height };
+    Object.assign(w.style, { left: '0px', top: '0px', width: '100%', height: '100%' });
+  } else {
+    Object.assign(w.style, maximizedState[id]);
+    maximizedState[id] = null;
+  }
+}
+function renderTaskbar() {
+  taskbarItems.innerHTML = '';
+  Object.keys(windows).forEach(id => {
+    if (!windows[id].el.classList.contains('hidden')) {
+      const x = document.createElement('div');
+      x.className = 'taskbar-item active';
+      x.innerHTML = `${windows[id].iconSVG}<span>${windows[id].title}</span>`;
+      x.onclick = () => bringToFront(id);
+      taskbarItems.appendChild(x);
+    }
+  });
+}
+
+document.getElementById('icon-database').ondblclick = () => openWindow('database');
+document.getElementById('icon-database').onkeydown = e => { if (e.key === 'Enter') openWindow('database'); };
+document.getElementById('icon-google').ondblclick = () => window.open('https://www.google.com', '_blank');
+document.getElementById('icon-google').onkeydown = e => { if (e.key === 'Enter') window.open('https://www.google.com', '_blank'); };
+
+document.querySelectorAll('.win-btn').forEach(b => b.onclick = e => {
+  e.stopPropagation();
+  const a = b.dataset.action, id = b.dataset.target;
+  if (a === 'close' || a === 'minimize') closeWindow(id);
+  else if (a === 'maximize') toggleMaximize(id);
+});
+
+Object.keys(windows).forEach(id => {
+  const w = windows[id].el, t = w.querySelector('.titlebar');
+  let drag = false, ox = 0, oy = 0;
+  t.onmousedown = e => {
+    if (e.target.classList.contains('win-btn') || maximizedState[id]) return;
+    drag = true;
+    const r = w.getBoundingClientRect();
+    ox = e.clientX - r.left; oy = e.clientY - r.top;
+    bringToFront(id);
+  };
+  document.addEventListener('mousemove', e => {
+    if (!drag) return;
+    const r = desktop.getBoundingClientRect();
+    w.style.left = Math.max(0, Math.min(e.clientX - ox, r.width - 60)) + 'px';
+    w.style.top = Math.max(0, Math.min(e.clientY - oy, r.height - 30)) + 'px';
+  });
+  document.addEventListener('mouseup', () => drag = false);
+  w.onmousedown = () => bringToFront(id);
+});
+
+async function api(url, opt = {}) {
+  const target = (API_BASE + url);
+  let r;
+  try {
+    const headers = new Headers(opt.headers || {});
+    const token = localStorage.getItem('rustos_token');
+    if (token) headers.set('Authorization', 'Bearer ' + token);
+    r = await fetch(target, { ...opt, headers });
+  } catch (e) {
+    throw new Error('Cannot reach the RustOS backend. Check the server/online backend address.');
+  }
+  const type = r.headers.get('content-type') || '';
+  let d = type.includes('application/json') ? await r.json() : await r.text();
+  if (!r.ok) { const msg = (d && d.error) || 'Request failed'; throw new Error(msg); }
+  return d;
+}
+function fileUrl(key, name) { return API_BASE + '/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(name); }
+
+// <img src="..."> can't send the Authorization header the API needs (the frontend and
+// backend live on different domains), so images are fetched the same authenticated way
+// as everything else and shown via a blob URL instead of pointing <img> at the API directly.
+const imageObjectUrls = {};
+async function fetchImageObjectUrl(key, name) {
+  const headers = new Headers();
+  const token = localStorage.getItem('rustos_token');
+  if (token) headers.set('Authorization', 'Bearer ' + token);
+  const r = await fetch(fileUrl(key, name), { headers });
+  if (!r.ok) throw new Error('Failed to load image (' + r.status + ')');
+  const blob = await r.blob();
+  return URL.createObjectURL(blob);
+}
+
+async function loadCharacter(key) {
+  clearTimeout(autosaveTimers[key]);
+  const d = await api('/api/files?character=' + encodeURIComponent(key));
+  const ta = document.getElementById('textarea-' + key), fn = document.getElementById('filename-' + key),
+        img = document.getElementById('img-' + key), ph = document.getElementById('placeholder-' + key),
+        il = document.getElementById('image-filename-' + key);
+  const text = d.files.find(f => /\.txt$/i.test(f.name)) || d.files.find(f => /\.(md|log|csv)$/i.test(f.name));
+  const image = d.files.find(f => /^image\//.test(f.mime));
+  if (text) {
+    const t = await api('/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(text.name));
+    ta.value = t; fn.textContent = text.name;
+  } else {
+    ta.value = ''; fn.textContent = 'No text file uploaded';
+  }
+  document.getElementById('save-text-' + key).classList.remove('unsaved');
+  document.getElementById('rendered-' + key).innerHTML = renderPreviewHTML(ta.value) || '<span class="rendered-empty">No text file yet.</span>';
+  if (image) {
+    try {
+      const url = await fetchImageObjectUrl(key, image.name);
+      if (imageObjectUrls[key]) URL.revokeObjectURL(imageObjectUrls[key]);
+      imageObjectUrls[key] = url;
+      img.src = url; img.style.display = 'block'; ph.style.display = 'none'; il.textContent = image.name;
+    } catch (e) {
+      img.removeAttribute('src'); img.style.display = 'none'; ph.style.display = 'block'; il.textContent = 'Could not load image';
+    }
+  } else {
+    img.removeAttribute('src'); img.style.display = 'none'; ph.style.display = 'block'; il.textContent = 'No image selected';
+  }
+  document.getElementById('save-text-' + key).disabled = !canEdit || !text;
+  document.getElementById('saveas-text-' + key).disabled = !canEdit;
+  document.getElementById('open-text-' + key).disabled = false;
+  dbStatusbar.textContent = `${d.files.length} file(s) in ${key}`;
+}
+
+const folderItems = document.querySelectorAll('.folder-item');
+const charEmpty = document.getElementById('char-empty');
+const folderRoot = document.getElementById('folder-root');
+const folderCategoryView = document.getElementById('folder-category-view');
+const categoryViewLabel = document.getElementById('category-view-label');
+const emptyMsgEl = document.getElementById('folder-empty-msg');
+const noResultsEl = document.getElementById('folder-no-results');
+let currentCategory = null;
+
+function categoryContainer(id) { return document.getElementById('folder-sidebar-' + id); }
+
+function updateFolderEmptyStates() {
+  if (!currentCategory) return;
+  const cat = CATEGORIES.find(c => c.id === currentCategory);
+  const q = document.getElementById('folder-search').value.trim().toLowerCase();
+  const items = [...categoryContainer(currentCategory).querySelectorAll('.folder-item')];
+  const visibleCount = items.filter(i => !i.classList.contains('filtered-out')).length;
+  emptyMsgEl.textContent = 'No ' + cat.label.toLowerCase() + ' yet.';
+  emptyMsgEl.style.display = (items.length === 0) ? 'block' : 'none';
+  noResultsEl.style.display = (items.length > 0 && q && visibleCount === 0) ? 'block' : 'none';
+}
+
+function openCategory(id) {
+  currentCategory = id;
+  folderRoot.style.display = 'none';
+  folderCategoryView.style.display = 'block';
+  categoryViewLabel.textContent = CATEGORIES.find(c => c.id === id).label;
+  CATEGORIES.forEach(c => { categoryContainer(c.id).style.display = c.id === id ? 'block' : 'none'; });
+  document.getElementById('folder-search').value = '';
+  folderItems.forEach(i => i.classList.remove('filtered-out'));
+  updateFolderEmptyStates();
+}
+
+function backToRoot() {
+  currentCategory = null;
+  folderRoot.style.display = 'block';
+  folderCategoryView.style.display = 'none';
+  folderItems.forEach(i => i.classList.remove('active'));
+  document.querySelectorAll('.char-panel').forEach(p => p.classList.remove('active'));
+  charEmpty.style.display = 'flex';
+}
+
+document.querySelectorAll('.category-folder-item').forEach(el => el.onclick = () => openCategory(el.dataset.category));
+document.getElementById('folder-back-btn').onclick = backToRoot;
+
+document.getElementById('folder-search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  folderItems.forEach(item => {
+    const match = !q || item.textContent.toLowerCase().includes(q);
+    item.classList.toggle('filtered-out', !match);
+  });
+  updateFolderEmptyStates();
+});
+async function selectItem(key) {
+  folderItems.forEach(i => i.classList.remove('active'));
+  const folderEl = document.querySelector('.folder-item[data-char="' + key + '"]');
+  if (folderEl) folderEl.classList.add('active');
+  document.querySelectorAll('.char-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + key).classList.add('active');
+  charEmpty.style.display = 'none';
+  try { await loadCharacter(key); } catch (e) { dbStatusbar.textContent = e.message; }
+}
+folderItems.forEach(item => item.onclick = () => selectItem(item.dataset.char));
+
+// Jumps to the folder a %Reference% link points to: switches category (if needed),
+// selects the folder, loads it, and scrolls it into view in the sidebar.
+async function navigateToItem(key) {
+  const target = ALL_ITEMS.find(i => i.key === key);
+  if (!target) { dbStatusbar.textContent = 'No file found for that reference.'; return; }
+  openCategory(target.category);
+  await selectItem(key);
+  const folderEl = document.querySelector('.folder-item[data-char="' + key + '"]');
+  if (folderEl) folderEl.scrollIntoView({ block: 'nearest' });
+}
+
+// ---- Basic text formatting (inserts Markdown syntax into the plain-text file) ----
+function applyWrap(textarea, before, after) {
+  if (textarea.readOnly) return;
+  const start = textarea.selectionStart, end = textarea.selectionEnd;
+  const value = textarea.value;
+  const selected = value.slice(start, end);
+  const placeholder = selected || 'text';
+  textarea.value = value.slice(0, start) + before + placeholder + after + value.slice(end);
+  const newStart = start + before.length;
+  textarea.focus();
+  textarea.setSelectionRange(newStart, newStart + placeholder.length);
+  textarea.dispatchEvent(new Event('input'));
+}
+
+function applyListPrefix(textarea) {
+  if (textarea.readOnly) return;
+  const start = textarea.selectionStart, end = textarea.selectionEnd;
+  const value = textarea.value;
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  let lineEnd = value.indexOf('\n', end);
+  if (lineEnd === -1) lineEnd = value.length;
+  const lines = value.slice(lineStart, lineEnd).split('\n');
+  const nonEmpty = lines.filter(l => l.trim() !== '');
+  const allPrefixed = nonEmpty.length > 0 && nonEmpty.every(l => l.startsWith('- '));
+  const newLines = lines.map(l => {
+    if (l.trim() === '') return l;
+    return allPrefixed ? l.replace(/^- /, '') : (l.startsWith('- ') ? l : '- ' + l);
+  });
+  const newBlock = newLines.join('\n');
+  textarea.value = value.slice(0, lineStart) + newBlock + value.slice(lineEnd);
+  textarea.focus();
+  textarea.setSelectionRange(lineStart, lineStart + newBlock.length);
+  textarea.dispatchEvent(new Event('input'));
+}
+
+function insertAtCursor(textarea, snippet) {
+  if (textarea.readOnly) return;
+  const start = textarea.selectionStart, end = textarea.selectionEnd, value = textarea.value;
+  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+  const suffix = end < value.length && value[end] !== '\n' ? '\n' : '';
+  const insertion = prefix + snippet + suffix;
+  textarea.value = value.slice(0, start) + insertion + value.slice(end);
+  const cursor = start + insertion.length;
+  textarea.focus();
+  textarea.setSelectionRange(cursor, cursor);
+  textarea.dispatchEvent(new Event('input'));
+}
+
+function insertMarkdownTable(textarea) {
+  insertAtCursor(textarea, '| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n| | | |\n| | | |');
+}
+
+function insertStatsTemplate(textarea) {
+  insertAtCursor(textarea, '# Character Stats\n\n| Statistic | Details |\n| --- | --- |\n| Attack | |\n| Ranged Attack | |\n| Defense | |\n| Speed | |\n| Agility | |\n| Stamina | |\n| Durability | |\n| Intelligence | |\n| Combat Skill | |\n| Special Abilities | |\n| Weaknesses | |\n| Power Level | |');
+}
+
+// ---- Autosave (Host only) ----
+let autosaveEnabled = localStorage.getItem('rustos_autosave') !== 'false'; // defaults on
+const autosaveTimers = {};
+const AUTOSAVE_DELAY_MS = 1500;
+const saveChains = {}; // per-character promise chain so saves never overlap/race on GitHub's sha check
+
+async function doSaveCharacterText(key, { silent } = {}) {
+  const ta = document.getElementById('textarea-' + key);
+  const saveBtn = document.getElementById('save-text-' + key);
+  const name = document.getElementById('filename-' + key).textContent;
+  if (!canEdit || !name || name === 'No text file uploaded') return false;
+  const content = ta.value; // read at execution time, not queue time, so we always send the latest text
+  try {
+    await api('/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
+    if (ta.value === content) saveBtn.classList.remove('unsaved'); // only clear if nothing changed while this save was in flight
+    dbStatusbar.textContent = (silent ? 'Autosaved ' : 'Saved ') + name;
+    return true;
+  } catch (e) {
+    dbStatusbar.textContent = 'Save failed: ' + e.message;
+    return false;
+  }
+}
+
+function saveCharacterText(key, opts = {}) {
+  clearTimeout(autosaveTimers[key]);
+  const prior = saveChains[key] || Promise.resolve();
+  const next = prior.catch(() => {}).then(() => doSaveCharacterText(key, opts));
+  saveChains[key] = next;
+  return next;
+}
+
+function setPreviewMode(key, showPreview) {
+  const ta = document.getElementById('textarea-' + key);
+  const rendered = document.getElementById('rendered-' + key);
+  const btn = document.getElementById('preview-' + key);
+  if (showPreview) {
+    rendered.innerHTML = renderPreviewHTML(ta.value) || '<span class="rendered-empty">No text file yet.</span>';
+    rendered.style.display = 'block';
+    ta.style.display = 'none';
+    if (btn) { btn.textContent = 'Edit'; btn.classList.add('active-preview'); }
+  } else {
+    rendered.style.display = 'none';
+    ta.style.display = 'block';
+    if (btn) { btn.textContent = 'Preview'; btn.classList.remove('active-preview'); }
+  }
+}
+
+ALL_ITEMS.map(i => i.key).forEach(key => {
+  const ta = document.getElementById('textarea-' + key);
+  const saveBtn = document.getElementById('save-text-' + key);
+  ta.oninput = () => {
+    saveBtn.disabled = !canEdit;
+    if (!canEdit) return;
+    saveBtn.classList.add('unsaved');
+    if (autosaveEnabled) {
+      clearTimeout(autosaveTimers[key]);
+      autosaveTimers[key] = setTimeout(() => saveCharacterText(key, { silent: true }), AUTOSAVE_DELAY_MS);
+    }
+  };
+  saveBtn.onclick = () => saveCharacterText(key);
+  document.getElementById('saveas-text-' + key).onclick = () => { if (!canEdit) return; document.getElementById('upload-text-btn').click(); };
+  document.getElementById('open-text-' + key).onclick = () => loadCharacter(key);
+  document.getElementById('bold-' + key).onclick = () => applyWrap(ta, '**', '**');
+  document.getElementById('italic-' + key).onclick = () => applyWrap(ta, '*', '*');
+  document.getElementById('list-' + key).onclick = () => applyListPrefix(ta);
+  document.getElementById('table-' + key).onclick = () => insertMarkdownTable(ta);
+  document.getElementById('stats-' + key).onclick = () => insertStatsTemplate(ta);
+  document.getElementById('preview-' + key).onclick = () => {
+    const showingPreview = document.getElementById('rendered-' + key).style.display !== 'none';
+    setPreviewMode(key, !showingPreview);
+  };
+  document.getElementById('rendered-' + key).addEventListener('click', e => {
+    const link = e.target.closest('.item-link');
+    if (link) { navigateToItem(link.dataset.targetKey); return; }
+    if (canEdit) setPreviewMode(key, false); // click anywhere else in own preview switches back to editing
+  });
+});
+
+const autosaveToggle = document.getElementById('autosave-toggle');
+autosaveToggle.checked = autosaveEnabled;
+autosaveToggle.onchange = () => {
+  autosaveEnabled = autosaveToggle.checked;
+  localStorage.setItem('rustos_autosave', String(autosaveEnabled));
+  dbStatusbar.textContent = autosaveEnabled ? 'Autosave on' : 'Autosave off — use Save';
+};
+
+let uploadMode = 'text', uploadKey = null;
+document.getElementById('upload-text-btn').onclick = () => { if (!canEdit) return; uploadMode = 'text'; document.getElementById('upload-file').accept = '.txt,.md,.log,.csv'; document.getElementById('upload-file').click(); };
+document.getElementById('upload-image-btn').onclick = () => { if (!canEdit) return; uploadMode = 'image'; document.getElementById('upload-file').accept = 'image/*'; document.getElementById('upload-file').click(); };
+document.getElementById('upload-file').onchange = async () => {
+  const f = document.getElementById('upload-file').files[0], active = document.querySelector('.folder-item.active');
+  if (!f || !active) return;
+  uploadKey = active.dataset.char;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    await api('/api/files/' + encodeURIComponent(uploadKey), { method: 'POST', body: fd });
+    dbStatusbar.textContent = 'Uploaded ' + f.name;
+    await loadCharacter(uploadKey);
+  } catch (e) { dbStatusbar.textContent = 'Upload failed: ' + e.message; }
+  document.getElementById('upload-file').value = '';
+};
+
+async function setUser() {
+  try {
+    const u = await api('/api/me');
+    currentUser = u.user; canEdit = u.role === 'editor';
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('account-name').textContent = `${u.user} (${u.role === 'editor' ? 'Editor' : 'Read only'})`;
+    document.getElementById('start-menu-account').textContent = u.user;
+    document.getElementById('start-menu-role').textContent = u.role === 'editor' ? 'Admin / Full Access' : 'Read-only Access';
+    document.getElementById('upload-row').classList.toggle('visible', canEdit);
+    ALL_ITEMS.map(i => i.key).forEach(k => {
+      document.getElementById('textarea-' + k).readOnly = !canEdit;
+      document.getElementById('save-text-' + k).disabled = !canEdit;
+      document.getElementById('saveas-text-' + k).disabled = !canEdit;
+      document.getElementById('bold-' + k).disabled = !canEdit;
+      document.getElementById('italic-' + k).disabled = !canEdit;
+      document.getElementById('list-' + k).disabled = !canEdit;
+      document.getElementById('table-' + k).disabled = !canEdit;
+      document.getElementById('stats-' + k).disabled = !canEdit;
+      document.getElementById('preview-' + k).style.display = canEdit ? 'inline-block' : 'none';
+      if (!canEdit) setPreviewMode(k, true); // read-only accounts always see the clickable rendered view
+    });
+    if (canEdit && !sessionStorage.getItem('rustos_backfill_checked')) {
+      try {
+        const result = await api('/api/admin/backfill-text-files', { method: 'POST' });
+        sessionStorage.setItem('rustos_backfill_checked', '1');
+        dbStatusbar.textContent = result.created.length
+          ? `Created ${result.created.length} missing stats file(s); ${result.skipped} already had .txt files.`
+          : `Checked ${result.checked} entries; all already had .txt files.`;
+      } catch (e) {
+        dbStatusbar.textContent = 'Stats-file check failed: ' + e.message;
+      }
+    }
+  } catch { document.getElementById('login-screen').style.display = 'flex'; }
+}
+
+document.getElementById('login-card').onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById('login-error'); err.textContent = '';
+  try {
+    const login = await api('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('username').value, password: document.getElementById('password').value }) });
+    localStorage.setItem('rustos_token', login.token);
+    document.getElementById('password').value = '';
+    await setUser();
+  } catch (x) { err.textContent = x.message; }
+};
+document.getElementById('logout-btn').onclick = async () => {
+  closeStartMenu();
+  try { await api('/api/logout', { method: 'POST' }); } finally { localStorage.removeItem('rustos_token'); location.reload(); }
+};
+setUser();
+</script>
+
 </body>
 </html>
