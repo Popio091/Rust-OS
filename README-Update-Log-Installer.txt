@@ -1,51 +1,27 @@
-RustOS Update Log installer
-===========================
+==================================================
+RustOS Mobile & Host/User Update Log Setup Guide
+==================================================
 
-This package adds a separate Update Log desktop app to RustOS.
+This package contains all files required to enable:
+1. Mobile Responsiveness (Fullscreen windows, tap-to-open, single pane DB view, iOS zoom prevention).
+2. Host vs. User Account Permissions (Host edits/creates, User views only).
+3. Update Log Category (Host can add/edit log entries; User can read them).
 
-What it adds
-------------
-- A new Update Log desktop icon and window.
-- Host can add, edit and delete updates.
-- User can read updates only.
-- Each update stores version, title, date and description.
-- Update data is stored separately from Database character files.
-- In production, updates are stored in the existing GitHub-backed data branch.
-- In local development, updates are stored in data/updates.json.
+FILES INCLUDED:
+- server.js       : Backend server with 'updatelog' in ITEM_KEYS & Host/User permission checks.
+- RustOS.html     : Frontend desktop interface with Update Log category & mobile layout.
+- index.html      : Identical copy of RustOS.html for root hosting.
+- install-rustos-updates-mobile.js : Node installer script to apply updates locally.
 
-Before you start
-----------------
-1. Download or clone your Rust-OS repository.
-2. Make a backup of the repository (or at least index.html and server.js).
-3. Put install-update-log.js in the repository's root folder, beside index.html and server.js.
-4. Open a terminal in that folder and run:
-
-   node install-update-log.js
-
-The installer also creates:
-- index.html.backup
-- server.js.backup
-
-After running it
-----------------
-1. Check the changed index.html and server.js.
-2. Upload those two changed files to the Rust-OS repository, replacing the old versions.
-3. Commit the changes.
-4. Wait for the Render backend to redeploy.
-5. Refresh the GitHub Pages site and sign in as Host to test adding an update.
-6. Sign in as User to confirm that the update list is visible but editing controls are not.
-
-Rollback
---------
-If something goes wrong, restore index.html.backup as index.html and
-server.js.backup as server.js, then commit/redeploy those restored files.
-
-Important
----------
-The installer modifies only index.html and server.js. It does not change the
-existing Database data files or account passwords. The server enforces the
-Host-only write permission; hiding the buttons in the User interface is not
-the only security check.
-
-Run the installer from the repository root. Do not upload the installer
-script itself as part of the website; it is a local helper.
+HOW TO DEPLOY TO GITHUB & RENDER:
+1. Replace or update RustOS.html, index.html, and server.js in your GitHub repository's main branch.
+2. In Render environment settings, configure the following environment variables:
+   - RUST_PASSWORD  = <Your Host Password>  (Full Edit/Create permissions)
+   - FG_PASSWORD    = <Your User Password>  (Read-Only permissions)
+   - GITHUB_TOKEN   = <Fine-grained GitHub Token with Contents: Read & write>
+   - GITHUB_OWNER   = popio091
+   - GITHUB_REPO    = Rust-OS
+   - GITHUB_BRANCH  = rustos-data
+   - GITHUB_BASE_BRANCH = main
+   - GITHUB_PATH_PREFIX = RustOS/rustos-data
+3. Redeploy your service on Render.
