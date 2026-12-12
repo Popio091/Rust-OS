@@ -2,8 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#000000">
 <title>Desktop</title>
 <style>
   :root {
@@ -31,18 +29,6 @@
     overflow: hidden;
     font-family: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
-    overscroll-behavior: none;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* Mobile browsers' address bars change the visible height; dvh tracks it. */
-  body { height: 100dvh; }
-
-  /* #desktop is user-select:none (desktop feel). iOS Safari inherits that into text fields
-     and blocks typing/selecting, so text areas explicitly opt back in. */
-  textarea, input, .char-rendered {
-    -webkit-user-select: text;
-    user-select: text;
   }
 
   #desktop {
@@ -53,6 +39,7 @@
     user-select: none;
   }
 
+  /* Static RustOS electric-blue wallpaper; no animated effects. */
   /* The big blue "R" shown on the black background. Toggled by applyBackground(). */
   #bg-watermark {
     position: absolute;
@@ -141,7 +128,6 @@
     font-size: 13px;
     font-weight: 600;
     flex-shrink: 0;
-    touch-action: none; /* lets a finger drag the window on tablets without the browser panning */
   }
 
   .titlebar .title-icon { width: 16px; height: 16px; margin-right: 6px; flex-shrink: 0; }
@@ -288,21 +274,6 @@
     border-bottom: 1px solid var(--dark-border);
     background: var(--dark-panel);
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  /* Only shown on phones/small tablets (see the mobile media query at the end). */
-  .mobile-back-btn {
-    display: none;
-    padding: 6px 10px;
-    background: #3a3a3c;
-    border: 1px solid #4a4a4d;
-    border-radius: 2px;
-    color: var(--dark-text);
-    font-size: 13px;
-    cursor: pointer;
   }
 
   .char-panel-header h2 {
@@ -435,6 +406,23 @@
     white-space: pre-wrap;
     cursor: text;
   }
+  .char-rendered table {
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 8px 0 14px;
+    max-width: 100%;
+    white-space: normal;
+    font-family: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
+  }
+  .char-rendered th, .char-rendered td {
+    border: 1px solid var(--dark-border);
+    padding: 6px 9px;
+    text-align: left;
+    vertical-align: top;
+    min-width: 70px;
+  }
+  .char-rendered th { background: var(--dark-panel); color: #fff; }
+  .char-rendered tr:nth-child(even) td { background: rgba(255,255,255,0.025); }
   .rendered-empty { color: var(--dark-text-dim); font-style: italic; }
   .item-link {
     color: #6db2ff;
@@ -464,7 +452,8 @@
   /* ---------- Taskbar ---------- */
   #taskbar {
     height: var(--taskbar-h);
-    background: linear-gradient(180deg, #2a2a2a 0%, #101010 100%);
+    background: linear-gradient(180deg, rgba(2,17,40,.96) 0%, rgba(0,5,16,.98) 100%);
+    border-top: 1px solid #075cb8;
     border-top: 1px solid #000;
     display: flex;
     align-items: stretch;
@@ -535,9 +524,6 @@
   #login-screen::before {
     content: 'R';
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
     font-size: 46vmin;
     font-weight: 800;
     color: var(--accent);
@@ -546,7 +532,7 @@
     pointer-events: none;
     user-select: none;
   }
-  #login-card { position: relative; width:min(340px, calc(100vw - 32px)); background:var(--dark-panel); border:1px solid #000; box-shadow:0 8px 30px rgba(0,0,0,.5); padding:24px; color:var(--dark-text); }
+  #login-card { position: relative; width:340px; background:var(--dark-panel); border:1px solid #000; box-shadow:0 8px 30px rgba(0,0,0,.5); padding:24px; color:var(--dark-text); }
   #login-card h1 { margin:0 0 6px; color:#fff; font-size:22px; }
   #login-card p { margin:0 0 18px; color:var(--dark-text-dim); font-size:12px; }
   #login-card label { display:block; margin:10px 0 5px; font-size:12px; }
@@ -558,9 +544,20 @@
   .account-option strong { display:block; font-size:13px; }
   .account-option span { display:block; margin-top:3px; font-size:10px; color:#aaa; }
   .account-option.selected span { color:#d6e8ff; }
-  #background-btn { padding:4px 8px; margin-right:6px; background:#3a3a3c; border:1px solid #4a4a4d; color:#ddd; cursor:pointer; }
-  #background-menu { position:fixed; right:12px; bottom:52px; z-index:100000; width:210px; background:var(--dark-panel); border:1px solid #000; box-shadow:0 8px 25px rgba(0,0,0,.5); padding:12px; color:#ddd; display:none; }
-  #background-menu h3 { margin:0 0 10px; font-size:13px; color:#fff; }
+  #start-menu { position:fixed; left:8px; bottom:52px; z-index:100000; width:min(520px,calc(100vw - 16px)); display:none; grid-template-columns:minmax(210px,1fr) minmax(170px,.9fr); gap:12px; padding:12px; color:#e6f0ff; background:rgba(3,12,29,.94); border:1px solid #087bff; border-radius:10px; box-shadow:0 12px 40px rgba(0,20,60,.65); backdrop-filter:blur(14px); }
+  #start-menu.open { display:grid; }
+  .start-left,.start-right { min-width:0; }
+  .start-user { display:flex; align-items:center; gap:10px; padding:7px 6px 13px; border-bottom:1px solid rgba(0,174,255,.35); margin-bottom:8px; }
+  .start-logo-large { width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border:1px solid #00bfff;border-radius:50%;color:#00bfff;font-size:29px;font-weight:800;text-shadow:0 0 12px #008cff; }
+  .start-user small { display:block;color:#70baff;margin-top:3px;font-size:11px; }
+  .start-menu-action { display:flex;align-items:center;gap:9px;width:100%;padding:9px 8px;margin:3px 0;background:transparent;border:1px solid transparent;border-radius:5px;color:#dceaff;cursor:pointer;text-align:left;font-size:12px; }
+  .start-menu-action:hover { background:rgba(0,110,255,.22);border-color:#087bff; }
+  .start-menu-action .start-menu-icon { width:22px;text-align:center;color:#35c8ff;font-size:16px; }
+  .start-section-title { font-size:11px;color:#69b8ff;text-transform:uppercase;letter-spacing:1px;padding:5px 3px; }
+  .start-right { border-left:1px solid rgba(0,174,255,.28);padding-left:12px; }
+  #background-menu { display:none; padding:2px 0 8px; }
+  #background-menu.open { display:block; }
+  #background-menu h3 { margin:0 0 7px; font-size:11px; color:#79c5ff; font-weight:normal; }
   .bg-choice { display:flex; align-items:center; gap:8px; width:100%; padding:8px; margin:5px 0; background:#303033; border:1px solid #4a4a4d; color:#ddd; cursor:pointer; text-align:left; }
   .bg-choice:hover { background:#3b3b3e; }
   .bg-swatch { width:24px; height:18px; border:1px solid #666; display:inline-block; }
@@ -568,7 +565,6 @@
   #login-btn:hover { background:#464648; }
   #login-error { min-height:16px; margin-top:10px; color:#ff7b7b; font-size:12px; }
   #account-area { margin-left:auto; display:flex; align-items:center; gap:8px; padding:0 12px; font-size:12px; }
-  #logout-btn { padding:4px 8px; background:#3a3a3c; border:1px solid #4a4a4d; color:#ddd; cursor:pointer; }
   .upload-row { display:none; gap:6px; padding:8px 12px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); align-items:center; }
   .autosave-toggle { display:flex; align-items:center; gap:5px; margin-left:auto; font-size:12px; color:var(--dark-text); cursor:pointer; }
   .autosave-toggle input { cursor:pointer; }
@@ -582,112 +578,6 @@
   .upload-row.visible { display:flex; }
   .upload-row button { font-size:12px; padding:5px 10px; background:#3a3a3c; border:1px solid #4a4a4d; color:var(--dark-text); cursor:pointer; }
   .upload-row input { font-size:12px; color:var(--dark-text); max-width:230px; }
-
-
-  /* =====================================================================
-     Phones & small tablets
-     Keep this breakpoint in sync with `mobileLayout` in the script.
-     ===================================================================== */
-  @media (max-width: 820px), (max-height: 500px) {
-    :root { --taskbar-h: 52px; }
-
-    /* Windows fill the whole desktop area; dragging/maximizing isn't needed. */
-    .window {
-      left: 0 !important;
-      top: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      min-width: 0;
-      min-height: 0;
-      border: none;
-      box-shadow: none;
-    }
-    .win-btn[data-action="maximize"] { display: none; }
-    .titlebar { height: 44px; font-size: 15px; }
-    .win-btn { width: 42px; height: 34px; font-size: 16px; }
-
-    /* Bigger tap targets on the desktop */
-    .icon { width: 96px; padding: 10px 4px; }
-    .icon-glyph { width: 50px; height: 50px; }
-    .icon-label { font-size: 13px; max-width: 92px; }
-
-    /* Database: show one pane at a time (folder list, or the opened folder) */
-    #window-database .folder-sidebar { width: 100%; border-right: none; }
-    #window-database .char-area { display: none; }
-    #window-database .window-body.mobile-view-content .folder-sidebar { display: none; }
-    #window-database .window-body.mobile-view-content .char-area { display: flex; }
-    .mobile-back-btn { display: inline-block; padding: 9px 12px; font-size: 14px; }
-    .char-panel-header h2 { font-size: 16px; }
-
-    .folder-item, .category-folder-item { padding: 15px 16px; font-size: 16px; }
-    .folder-back-row { padding: 14px 16px; font-size: 15px; }
-    .folder-sidebar .group-label { font-size: 12px; padding: 6px 16px 8px; }
-    #folder-search { font-size: 16px; padding: 11px 12px; width: calc(100% - 24px); margin: 0 12px 10px; }
-    .folder-group-empty { font-size: 13.5px; padding: 8px 16px; }
-
-    /* Opened folder: image on top, text below, and the whole thing scrolls if needed */
-    .char-content { flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-    .char-image-box {
-      width: 100%;
-      flex-direction: row;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 14px;
-      border-right: none;
-      border-bottom: 1px solid var(--dark-border);
-      overflow: visible;
-      flex-shrink: 0;
-    }
-    .char-image-frame { width: 88px; height: 88px; flex-shrink: 0; }
-    .char-image-frame .placeholder-icon { width: 40px; height: 40px; }
-    .char-image-filename { text-align: left; font-size: 13px; }
-    .char-text-box { flex: 1 0 380px; }
-
-    .text-toolbar { padding: 8px 10px; gap: 6px; }
-    .text-toolbar button { padding: 9px 12px; font-size: 14px; }
-    .text-filename { flex: 1 1 100%; margin-left: 0; font-size: 13px; }
-    .upload-row { flex-wrap: wrap; padding: 8px 10px; }
-    .upload-row button { padding: 9px 12px; font-size: 14px; }
-    .autosave-toggle { font-size: 14px; }
-    .autosave-toggle input { width: 18px; height: 18px; }
-
-    /* 16px+ stops iOS from zooming the page when a field is focused */
-    textarea.char-textarea { font-size: 16px; padding: 12px; }
-    .char-rendered { font-size: 15px; padding: 12px; }
-    .status-bar { height: 28px; font-size: 12px; }
-
-    /* Menus and login */
-    #background-menu { bottom: calc(var(--taskbar-h) + 8px); right: 8px; width: min(240px, calc(100vw - 16px)); }
-    .bg-choice { padding: 13px 12px; font-size: 15px; }
-    #login-card input { font-size: 16px; padding: 12px; }
-    .account-option { padding: 13px 10px; }
-    #login-btn { padding: 13px; font-size: 16px; }
-  }
-
-  /* Narrow phones: squeeze the taskbar so everything still fits */
-  @media (max-width: 600px) {
-    #taskbar { overflow: hidden; }
-    #start-btn { padding: 0 12px; }
-    #taskbar-items { min-width: 0; overflow: hidden; }
-    .taskbar-item { padding: 0 12px; }
-    .taskbar-item span { display: none; }
-    #account-area { padding: 0 6px; gap: 6px; }
-    #account-name { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-    #background-btn { font-size: 0; padding: 8px 11px; }
-    #background-btn::before { content: '\25D0'; font-size: 17px; line-height: 1; }
-    #logout-btn { padding: 8px 10px; font-size: 12px; }
-    #clock { padding: 0 8px; }
-    #clock > div > div:nth-child(2) { display: none; } /* hide the date, keep the time */
-  }
-  @media (max-width: 380px) {
-    #account-name { display: none; }
-  }
-
-  /* Short screens (landscape phones, keyboards up): let the login card scroll */
-  @media (max-height: 560px) {
-    #login-screen { align-items: flex-start; overflow-y: auto; }
-    #login-card { margin: 12px auto; }
-  }
 
 </style>
 </head>
@@ -781,26 +671,35 @@
 </div>
 
 <div id="taskbar">
-  <div id="start-btn">
-    <!-- ==== CUSTOM LOGO ====
-         Swap this SVG for your own icon. Two easy options:
-         1) Edit the shapes below directly.
-         2) Replace this whole <svg> with <img class="start-logo" src="your-logo.png" alt="Start">
-    -->
-    <svg class="start-logo" viewBox="0 0 24 24">
-      <rect x="1" y="1" width="22" height="22" rx="5" fill="#3a3a3d"/>
-      <circle cx="12" cy="12" r="6" fill="#8ab4f8"/>
-    </svg>
-  </div>
+  <button id="start-btn" type="button" aria-label="Open RustOS Start Menu" aria-expanded="false" style="border:0;color:#fff;">
+    <svg class="start-logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="rustR" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00e5ff"/><stop offset="1" stop-color="#075bff"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="8" fill="#03132c" stroke="#008cff"/><path d="M9 8h15c7 0 9 9 2 12l6 12h-9l-5-10h-3l-3 10H5l5-17h12c2 0 2-3 0-3H9z" fill="url(#rustR)" stroke="#6beaff" stroke-width=".6"/></svg>
+  </button>
   <div class="taskbar-divider"></div>
   <div id="taskbar-items"></div>
-  <div id="account-area"><span id="account-name"></span><button id="background-btn" type="button" title="Desktop background" aria-label="Desktop background">Background</button><button id="logout-btn">Log out</button></div>
+  <div id="account-area"><span id="account-name"></span></div>
   <div id="clock"></div>
 </div>
-<div id="background-menu">
-  <h3>Desktop Background</h3>
-  <button class="bg-choice" data-bg="black"><span class="bg-swatch" style="background:#000"></span> Black</button>
-  <button class="bg-choice" data-bg="blue"><span class="bg-swatch" style="background:linear-gradient(160deg,#1e5fa8,#123a6b)"></span> Blue</button>
+<div id="start-menu" aria-hidden="true">
+  <div class="start-left">
+    <div class="start-user"><div class="start-logo-large">R</div><div><strong id="start-menu-account">RustOS</strong><small id="start-menu-role">Account</small></div></div>
+    <div class="start-section-title">RustOS</div>
+    <button class="start-menu-action" id="start-database"><span class="start-menu-icon">▤</span>Database <span style="margin-left:auto">›</span></button>
+    <button class="start-menu-action" id="start-characters"><span class="start-menu-icon">♙</span>Characters</button>
+    <button class="start-menu-action" id="start-artifacts"><span class="start-menu-icon">◇</span>Artifacts</button>
+    <button class="start-menu-action" id="start-verses"><span class="start-menu-icon">◎</span>Verses</button>
+    <button class="start-menu-action" id="start-transformations"><span class="start-menu-icon">ϟ</span>Transformations</button>
+    <button class="start-menu-action" id="logout-btn" style="margin-top:12px;border-top:1px solid rgba(0,174,255,.3);padding-top:12px;color:#ff7a91"><span class="start-menu-icon" style="color:#ff5d78">⏻</span>Log Out</button>
+  </div>
+  <div class="start-right">
+    <div class="start-section-title">Quick Settings</div>
+    <button class="start-menu-action" id="background-btn" type="button"><span class="start-menu-icon">▧</span>Background options</button>
+    <div id="background-menu"><h3>Choose desktop background</h3>
+      <button class="bg-choice" data-bg="black"><span class="bg-swatch" style="background:#000"></span> Black</button>
+      <button class="bg-choice" data-bg="rustos"><span class="bg-swatch" style="background:linear-gradient(135deg,#020817,#006dff,#00d9ff)"></span> RustOS Electric</button>
+    </div>
+    <div class="start-section-title" style="margin-top:8px">System</div>
+    <div style="padding:6px 3px;color:#7fbfff;font-size:11px;line-height:1.8">RustOS Desktop<br>Static electric-blue theme</div>
+  </div>
 </div>
 
 <script src="config.js"></script>
@@ -942,12 +841,11 @@ function findItemByNameOrKey(name) {
   return ALL_ITEMS.find(i => i.label.toLowerCase() === q) || ALL_ITEMS.find(i => i.key.toLowerCase() === q);
 }
 
-function renderPreviewHTML(text) {
-  if (!text) return '';
+function renderInlinePreview(rawText) {
   const regex = /%([^%\n]+)%/g;
   let lastIndex = 0, out = '', match;
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) out += applyInlineMarkdown(esc(text.slice(lastIndex, match.index)));
+  while ((match = regex.exec(rawText)) !== null) {
+    if (match.index > lastIndex) out += applyInlineMarkdown(esc(rawText.slice(lastIndex, match.index)));
     const name = match[1].trim();
     const target = findItemByNameOrKey(name);
     if (target) {
@@ -957,8 +855,48 @@ function renderPreviewHTML(text) {
     }
     lastIndex = regex.lastIndex;
   }
-  if (lastIndex < text.length) out += applyInlineMarkdown(esc(text.slice(lastIndex)));
+  if (lastIndex < rawText.length) out += applyInlineMarkdown(esc(rawText.slice(lastIndex)));
   return out;
+}
+
+function isMarkdownTableDivider(line) {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  return cells.length > 0 && cells.every(cell => /^\s*:?-{3,}:?\s*$/.test(cell));
+}
+
+function splitMarkdownTableRow(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+}
+
+function renderPreviewHTML(text) {
+  if (!text) return '';
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length;) {
+    if (i + 1 < lines.length && lines[i].includes('|') && isMarkdownTableDivider(lines[i + 1])) {
+      const headers = splitMarkdownTableRow(lines[i]);
+      const columnCount = Math.max(headers.length, splitMarkdownTableRow(lines[i + 1]).length);
+      out.push('<table><thead><tr>');
+      for (let col = 0; col < columnCount; col++) out.push('<th>' + renderInlinePreview(headers[col] || '') + '</th>');
+      out.push('</tr></thead><tbody>');
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+        const cells = splitMarkdownTableRow(lines[i]);
+        out.push('<tr>');
+        for (let col = 0; col < columnCount; col++) out.push('<td>' + renderInlinePreview(cells[col] || '') + '</td>');
+        out.push('</tr>');
+        i++;
+      }
+      out.push('</tbody></table>');
+      continue;
+    }
+    out.push(renderInlinePreview(lines[i]));
+    if (i < lines.length - 1) out.push('\n');
+    i++;
+  }
+  return out.join('');
 }
 
 function buildFolderItem(key, label) {
@@ -974,7 +912,7 @@ function buildPanel(key, label) {
   panel.className = 'char-panel';
   panel.id = 'panel-' + key;
   panel.innerHTML = `
-    <div class="char-panel-header"><button class="mobile-back-btn" type="button">&larr; List</button><h2>${esc(label)}</h2></div>
+    <div class="char-panel-header"><h2>${esc(label)}</h2></div>
     <div class="char-content">
       <div class="char-image-box">
         <div class="char-image-frame">
@@ -994,6 +932,8 @@ function buildPanel(key, label) {
           <button id="bold-${key}" class="fmt-bold" title="Bold" disabled>B</button>
           <button id="italic-${key}" class="fmt-italic" title="Italic" disabled>I</button>
           <button id="list-${key}" title="Bulleted list" disabled>&bull; List</button>
+          <button id="table-${key}" title="Insert a Markdown table" disabled>Table</button>
+          <button id="stats-${key}" title="Insert the character stats template" disabled>Stats</button>
           <span class="toolbar-divider-v"></span>
           <button id="preview-${key}" title="Preview clickable %References%">Preview</button>
           <span class="text-filename" id="filename-${key}">No file open</span>
@@ -1049,15 +989,44 @@ let zCounter = 10, maximizedState = {}, currentUser = null, canEdit = false;
 const backgroundMenu = document.getElementById('background-menu');
 const bgWatermark = document.getElementById('bg-watermark');
 function applyBackground(name) {
-  const bg = name === 'black' ? '#000' : 'linear-gradient(160deg, var(--desktop-blue-1) 0%, var(--desktop-blue-2) 100%)';
-  desktop.style.background = bg;
+  if (name === 'rustos') {
+    desktop.style.background = 'linear-gradient(rgba(0,8,24,.12),rgba(0,8,24,.12)), url("rustos-wallpaper.jpg") center center / cover no-repeat';
+  } else {
+    name = 'black';
+    desktop.style.background = '#000';
+  }
   bgWatermark.classList.toggle('visible', name === 'black');
   localStorage.setItem('rustos_background', name);
 }
-applyBackground(localStorage.getItem('rustos_background') || 'black');
-document.getElementById('background-btn').onclick = e => { e.stopPropagation(); backgroundMenu.style.display = backgroundMenu.style.display === 'block' ? 'none' : 'block'; };
-document.querySelectorAll('.bg-choice').forEach(b => b.onclick = () => { applyBackground(b.dataset.bg); backgroundMenu.style.display = 'none'; });
-document.addEventListener('click', e => { if (!backgroundMenu.contains(e.target) && e.target.id !== 'background-btn') backgroundMenu.style.display = 'none'; });
+const startButton = document.getElementById('start-btn');
+const startMenu = document.getElementById('start-menu');
+const backgroundButton = document.getElementById('background-btn');
+function closeStartMenu() {
+  startMenu.classList.remove('open'); startMenu.setAttribute('aria-hidden','true');
+  backgroundMenu.classList.remove('open'); backgroundButton.setAttribute('aria-expanded','false');
+}
+function toggleStartMenu() {
+  const willOpen = !startMenu.classList.contains('open'); closeStartMenu();
+  if (willOpen) { startMenu.classList.add('open'); startMenu.setAttribute('aria-hidden','false'); startButton.setAttribute('aria-expanded','true'); }
+  else startButton.setAttribute('aria-expanded','false');
+}
+startButton.addEventListener('click', e => { e.stopPropagation(); toggleStartMenu(); });
+startButton.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleStartMenu(); } });
+startMenu.addEventListener('click', e => e.stopPropagation());
+backgroundButton.onclick = e => { e.stopPropagation(); const show = !backgroundMenu.classList.contains('open'); backgroundMenu.classList.toggle('open',show); backgroundButton.setAttribute('aria-expanded',String(show)); };
+document.querySelectorAll('.bg-choice').forEach(b => b.onclick = () => { applyBackground(b.dataset.bg); backgroundMenu.classList.remove('open'); closeStartMenu(); });
+document.addEventListener('click', closeStartMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStartMenu(); });
+const savedBackground = localStorage.getItem('rustos_background');
+applyBackground(savedBackground === 'black' ? 'black' : 'rustos');
+['database','characters','artifacts','verses','transformations'].forEach(key => {
+  const btn = document.getElementById('start-' + key);
+  if (btn) btn.addEventListener('click', () => {
+    closeStartMenu();
+    if (key === 'database') { const icon = document.getElementById('icon-database'); if (icon) icon.click(); }
+    else { const db = document.getElementById('icon-database'); if (db) db.click(); setTimeout(() => { const target = [...document.querySelectorAll('.category-folder-item, .folder-item, button')].find(el => (el.textContent || '').trim().toLowerCase() === key); if (target) target.click(); }, 100); }
+  });
+});
 
 document.querySelectorAll('.account-option').forEach(b => b.onclick = () => {
   document.querySelectorAll('.account-option').forEach(x => x.classList.remove('selected'));
@@ -1105,20 +1074,10 @@ function renderTaskbar() {
   });
 }
 
-// True on phones and small tablets: windows are fullscreen there (see the media query in
-// the stylesheet — keep these two breakpoints in sync).
-const mobileLayout = window.matchMedia('(max-width: 820px), (max-height: 500px)');
-
-// Mouse: double-click opens an icon (like a desktop OS). Touch screens have no real
-// double-click, so there a single tap opens it.
-const touchPrimary = window.matchMedia('(hover: none) and (pointer: coarse)');
-function bindOpen(el, action) {
-  el.addEventListener('dblclick', () => { if (!touchPrimary.matches) action(); });
-  el.addEventListener('click', () => { if (touchPrimary.matches) action(); });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter') action(); });
-}
-bindOpen(document.getElementById('icon-database'), () => openWindow('database'));
-bindOpen(document.getElementById('icon-google'), () => window.open('https://www.google.com', '_blank'));
+document.getElementById('icon-database').ondblclick = () => openWindow('database');
+document.getElementById('icon-database').onkeydown = e => { if (e.key === 'Enter') openWindow('database'); };
+document.getElementById('icon-google').ondblclick = () => window.open('https://www.google.com', '_blank');
+document.getElementById('icon-google').onkeydown = e => { if (e.key === 'Enter') window.open('https://www.google.com', '_blank'); };
 
 document.querySelectorAll('.win-btn').forEach(b => b.onclick = e => {
   e.stopPropagation();
@@ -1130,24 +1089,21 @@ document.querySelectorAll('.win-btn').forEach(b => b.onclick = e => {
 Object.keys(windows).forEach(id => {
   const w = windows[id].el, t = w.querySelector('.titlebar');
   let drag = false, ox = 0, oy = 0;
-  t.addEventListener('pointerdown', e => {
-    if (e.target.closest('.win-btn') || maximizedState[id] || mobileLayout.matches) return;
+  t.onmousedown = e => {
+    if (e.target.classList.contains('win-btn') || maximizedState[id]) return;
     drag = true;
     const r = w.getBoundingClientRect();
     ox = e.clientX - r.left; oy = e.clientY - r.top;
-    t.setPointerCapture(e.pointerId);
     bringToFront(id);
-  });
-  t.addEventListener('pointermove', e => {
+  };
+  document.addEventListener('mousemove', e => {
     if (!drag) return;
     const r = desktop.getBoundingClientRect();
     w.style.left = Math.max(0, Math.min(e.clientX - ox, r.width - 60)) + 'px';
     w.style.top = Math.max(0, Math.min(e.clientY - oy, r.height - 30)) + 'px';
   });
-  const endDrag = () => { drag = false; };
-  t.addEventListener('pointerup', endDrag);
-  t.addEventListener('pointercancel', endDrag);
-  w.addEventListener('pointerdown', () => bringToFront(id));
+  document.addEventListener('mouseup', () => drag = false);
+  w.onmousedown = () => bringToFront(id);
 });
 
 async function api(url, opt = {}) {
@@ -1188,7 +1144,7 @@ async function loadCharacter(key) {
   const ta = document.getElementById('textarea-' + key), fn = document.getElementById('filename-' + key),
         img = document.getElementById('img-' + key), ph = document.getElementById('placeholder-' + key),
         il = document.getElementById('image-filename-' + key);
-  const text = d.files.find(f => /\.(txt|md|log|csv)$/i.test(f.name));
+  const text = d.files.find(f => /\.txt$/i.test(f.name)) || d.files.find(f => /\.(md|log|csv)$/i.test(f.name));
   const image = d.files.find(f => /^image\//.test(f.mime));
   if (text) {
     const t = await api('/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(text.name));
@@ -1249,15 +1205,7 @@ function openCategory(id) {
   updateFolderEmptyStates();
 }
 
-// On small screens the Database shows one pane at a time: the folder list, or the opened
-// folder's content. These classes only have an effect inside the mobile media query.
-const dbWindowBody = document.querySelector('#window-database .window-body');
-function showMobileList() { dbWindowBody.classList.remove('mobile-view-content'); }
-function showMobileContent() { dbWindowBody.classList.add('mobile-view-content'); }
-document.querySelectorAll('.mobile-back-btn').forEach(b => b.onclick = showMobileList);
-
 function backToRoot() {
-  showMobileList();
   currentCategory = null;
   folderRoot.style.display = 'block';
   folderCategoryView.style.display = 'none';
@@ -1284,7 +1232,6 @@ async function selectItem(key) {
   document.querySelectorAll('.char-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-' + key).classList.add('active');
   charEmpty.style.display = 'none';
-  showMobileContent();
   try { await loadCharacter(key); } catch (e) { dbStatusbar.textContent = e.message; }
 }
 folderItems.forEach(item => item.onclick = () => selectItem(item.dataset.char));
@@ -1333,6 +1280,27 @@ function applyListPrefix(textarea) {
   textarea.focus();
   textarea.setSelectionRange(lineStart, lineStart + newBlock.length);
   textarea.dispatchEvent(new Event('input'));
+}
+
+function insertAtCursor(textarea, snippet) {
+  if (textarea.readOnly) return;
+  const start = textarea.selectionStart, end = textarea.selectionEnd, value = textarea.value;
+  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+  const suffix = end < value.length && value[end] !== '\n' ? '\n' : '';
+  const insertion = prefix + snippet + suffix;
+  textarea.value = value.slice(0, start) + insertion + value.slice(end);
+  const cursor = start + insertion.length;
+  textarea.focus();
+  textarea.setSelectionRange(cursor, cursor);
+  textarea.dispatchEvent(new Event('input'));
+}
+
+function insertMarkdownTable(textarea) {
+  insertAtCursor(textarea, '| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n| | | |\n| | | |');
+}
+
+function insertStatsTemplate(textarea) {
+  insertAtCursor(textarea, '# Character Stats\n\n| Statistic | Details |\n| --- | --- |\n| Attack | |\n| Ranged Attack | |\n| Defense | |\n| Speed | |\n| Agility | |\n| Stamina | |\n| Durability | |\n| Intelligence | |\n| Combat Skill | |\n| Special Abilities | |\n| Weaknesses | |\n| Power Level | |');
 }
 
 // ---- Autosave (Host only) ----
@@ -1400,6 +1368,8 @@ ALL_ITEMS.map(i => i.key).forEach(key => {
   document.getElementById('bold-' + key).onclick = () => applyWrap(ta, '**', '**');
   document.getElementById('italic-' + key).onclick = () => applyWrap(ta, '*', '*');
   document.getElementById('list-' + key).onclick = () => applyListPrefix(ta);
+  document.getElementById('table-' + key).onclick = () => insertMarkdownTable(ta);
+  document.getElementById('stats-' + key).onclick = () => insertStatsTemplate(ta);
   document.getElementById('preview-' + key).onclick = () => {
     const showingPreview = document.getElementById('rendered-' + key).style.display !== 'none';
     setPreviewMode(key, !showingPreview);
@@ -1441,6 +1411,8 @@ async function setUser() {
     currentUser = u.user; canEdit = u.role === 'editor';
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('account-name').textContent = `${u.user} (${u.role === 'editor' ? 'Editor' : 'Read only'})`;
+    document.getElementById('start-menu-account').textContent = u.user;
+    document.getElementById('start-menu-role').textContent = u.role === 'editor' ? 'Admin / Full Access' : 'Read-only Access';
     document.getElementById('upload-row').classList.toggle('visible', canEdit);
     ALL_ITEMS.map(i => i.key).forEach(k => {
       document.getElementById('textarea-' + k).readOnly = !canEdit;
@@ -1449,9 +1421,22 @@ async function setUser() {
       document.getElementById('bold-' + k).disabled = !canEdit;
       document.getElementById('italic-' + k).disabled = !canEdit;
       document.getElementById('list-' + k).disabled = !canEdit;
+      document.getElementById('table-' + k).disabled = !canEdit;
+      document.getElementById('stats-' + k).disabled = !canEdit;
       document.getElementById('preview-' + k).style.display = canEdit ? 'inline-block' : 'none';
       if (!canEdit) setPreviewMode(k, true); // read-only accounts always see the clickable rendered view
     });
+    if (canEdit && !sessionStorage.getItem('rustos_backfill_checked')) {
+      try {
+        const result = await api('/api/admin/backfill-text-files', { method: 'POST' });
+        sessionStorage.setItem('rustos_backfill_checked', '1');
+        dbStatusbar.textContent = result.created.length
+          ? `Created ${result.created.length} missing stats file(s); ${result.skipped} already had .txt files.`
+          : `Checked ${result.checked} entries; all already had .txt files.`;
+      } catch (e) {
+        dbStatusbar.textContent = 'Stats-file check failed: ' + e.message;
+      }
+    }
   } catch { document.getElementById('login-screen').style.display = 'flex'; }
 }
 
@@ -1466,6 +1451,7 @@ document.getElementById('login-card').onsubmit = async e => {
   } catch (x) { err.textContent = x.message; }
 };
 document.getElementById('logout-btn').onclick = async () => {
+  closeStartMenu();
   try { await api('/api/logout', { method: 'POST' }); } finally { localStorage.removeItem('rustos_token'); location.reload(); }
 };
 setUser();
