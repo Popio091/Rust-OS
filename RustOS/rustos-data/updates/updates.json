@@ -6,5 +6,13 @@
     "content": "Added an Update log to the start menu\nAdded access to use a mobile device - now the OS works on a phone correctly!\nBug fixes bcs it always needs to be in the update log",
     "createdAt": "2026-12-13T14:34:17.169Z",
     "updatedAt": "2026-12-13T14:34:17.169Z"
+  },
+  {
+    "id": "85c568b5-ba88-4afc-8894-5a199b07f839",
+    "date": "0001-01-01",
+    "title": "Update 0.0.1 - 0.0.3",
+    "content": "Idk the dates of the previous updates so here's a list of what they changed:\n\n* Database with characters and google\n* Database updated with Forms, Verses and Artifacts\n* Added working start menu\n* Added attaching files in database to eachother\n* Bug fixes becouse everyone puts that in for some reason\n* Removed TimeWire 🗿",
+    "createdAt": "2026-12-13T14:49:12.510Z",
+    "updatedAt": "2026-12-13T14:49:12.510Z"
   }
 ]
