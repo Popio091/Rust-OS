@@ -139,6 +139,55 @@ async function githubPut(character, name, buffer, message) {
   return githubRequest('PUT', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}`, payload);
 }
 
+
+function updatesGitHubPath() { return [GITHUB_PATH_PREFIX, 'updates', 'updates.json'].join('/'); }
+async function githubGetUpdatesFile() {
+  const p = encodeURIComponent(updatesGitHubPath());
+  const data = await githubRequest('GET', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+  if (data.type !== 'file' || !data.sha) throw new Error('Update Log file not found');
+  const blob = await githubRequest('GET', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/git/blobs/${encodeURIComponent(data.sha)}`);
+  if (typeof blob.content !== 'string') throw new Error('Update Log content unavailable');
+  return { updates: JSON.parse(Buffer.from(blob.content.replace(/\n/g, ''), 'base64').toString('utf8')), sha:data.sha };
+}
+async function readUpdates() {
+  if (USE_GITHUB_STORAGE) {
+    try { return (await githubGetUpdatesFile()).updates; }
+    catch (e) { if (/not found/i.test(e.message)) return []; throw e; }
+  }
+  const fp = path.join(DATA, 'updates.json');
+  if (!fs.existsSync(fp)) return [];
+  const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
+  return Array.isArray(parsed) ? parsed : [];
+}
+async function writeUpdates(updates) {
+  const content = Buffer.from(JSON.stringify(updates, null, 2) + '\n', 'utf8');
+  if (USE_GITHUB_STORAGE) {
+    const p = encodeURIComponent(updatesGitHubPath());
+    let sha;
+    try { sha = (await githubGetUpdatesFile()).sha; }
+    catch (e) { if (!/not found/i.test(e.message)) throw e; }
+    const payload = { message:'RustOS: update Update Log', content:content.toString('base64'), branch:GITHUB_BRANCH, committer:{name:'RustOS',email:'rustos@users.noreply.github.com'} };
+    if (sha) payload.sha = sha;
+    await githubRequest('PUT', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}`, payload);
+    return;
+  }
+  const fp = path.join(DATA, 'updates.json');
+  fs.mkdirSync(path.dirname(fp), {recursive:true});
+  const tmp = fp + '.tmp';
+  fs.writeFileSync(tmp, content);
+  fs.renameSync(tmp, fp);
+}
+function validateUpdate(bodyData) {
+  const date = String(bodyData.date || '');
+  const title = String(bodyData.title || '').trim();
+  const content = String(bodyData.content || '');
+  const parsedDate = new Date(date + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10) !== date) throw new Error('Enter a valid date.');
+  if (!title || title.length > 100) throw new Error('Name must be between 1 and 100 characters.');
+  if (!content.trim() || content.length > 12000) throw new Error('Contents must be between 1 and 12,000 characters.');
+  return {date,title,content};
+}
+
 function corsHeaders(req) {
   const origin = req.headers.origin;
   const allowed = FRONTEND_ORIGIN && origin === FRONTEND_ORIGIN ? origin : null;
@@ -146,7 +195,7 @@ function corsHeaders(req) {
     'Access-Control-Allow-Origin': allowed,
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS'
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS'
   } : {};
 }
 
@@ -248,6 +297,46 @@ const server = http.createServer(async (req, res) => {
       const s = session(req);
       if (!s) return json(res, 401, { error: 'Not signed in' }, headers);
       return json(res, 200, { user: s.user, role: s.role }, headers);
+    }
+
+
+    // Update Log is independent from Database files. All signed-in accounts may read;
+    // only the editor/Host role may create, edit, or delete entries.
+    if (u.pathname === '/api/updates' && req.method === 'GET') {
+      const s = requireAuth(req, res); if (!s) return;
+      const updates = await readUpdates();
+      updates.sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return json(res, 200, {updates}, headers);
+    }
+    if (u.pathname === '/api/updates' && req.method === 'POST') {
+      const s = requireEditor(req, res); if (!s) return;
+      let data;
+      try { data = validateUpdate(JSON.parse((await body(req)).toString() || '{}')); }
+      catch (e) { return json(res, 400, {error:e.message || 'Invalid update'}, headers); }
+      const updates = await readUpdates();
+      const entry = {id:crypto.randomUUID(), ...data, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
+      updates.push(entry);
+      await writeUpdates(updates);
+      return json(res, 201, {ok:true, update:entry}, headers);
+    }
+    const updateMatch = u.pathname.match(/^\/api\/updates\/([^/]+)$/);
+    if (updateMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const s = requireEditor(req, res); if (!s) return;
+      const id = decodeURIComponent(updateMatch[1]);
+      const updates = await readUpdates();
+      const index = updates.findIndex(item => item.id === id);
+      if (index < 0) return json(res, 404, {error:'Update not found'}, headers);
+      if (req.method === 'DELETE') {
+        updates.splice(index,1);
+        await writeUpdates(updates);
+        return json(res, 200, {ok:true}, headers);
+      }
+      let data;
+      try { data = validateUpdate(JSON.parse((await body(req)).toString() || '{}')); }
+      catch (e) { return json(res, 400, {error:e.message || 'Invalid update'}, headers); }
+      updates[index] = {...updates[index], ...data, updatedAt:new Date().toISOString()};
+      await writeUpdates(updates);
+      return json(res, 200, {ok:true, update:updates[index]}, headers);
     }
 
     if (req.method === 'POST' && u.pathname === '/api/login') {
