@@ -689,6 +689,9 @@
   .search-result p, .notification-item p { margin:7px 0 0; color:#c2c9d4; font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
   .system-empty { padding:28px 12px; color:var(--dark-text-dim); text-align:center; font-size:13px; }
   .notification-item.unread { border-left:3px solid #00aaff; background:#202b39; }
+  .notification-item { cursor:pointer; }
+  .notification-item:hover { border-color:#2878c6; background:#252d39; }
+  .update-entry.notification-target { outline:2px solid #168cff; outline-offset:3px; }
   .notification-actions { display:flex; justify-content:flex-end; gap:8px; padding:10px 12px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); }
   #notifications-btn { position:relative; min-width:42px; padding:0 10px; color:#dceaff; background:transparent; border:0; cursor:pointer; font-size:18px; }
   #notifications-btn:hover { background:rgba(255,255,255,.1); }
@@ -1562,11 +1565,13 @@ async function doSaveCharacterText(key, { silent } = {}) {
     await api('/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
     if (ta.value === content) saveBtn.classList.remove('unsaved'); // only clear if nothing changed while this save was in flight
     dbStatusbar.textContent = (silent ? 'Autosaved ' : 'Saved ') + name;
-    if (!silent) addNotification('Database saved', `${name} was saved successfully.`, 'success');
+    const characterLabel = ALL_ITEMS.find(i => i.key === key)?.label || key;
+    if (!silent) addNotification(`${characterLabel} updated`, `${characterLabel}'s database entry was saved successfully.`, 'success', { kind:'database', key });
     return true;
   } catch (e) {
     dbStatusbar.textContent = 'Save failed: ' + e.message;
-    if (!silent) addNotification('Save failed', `${name}: ${e.message}`, 'error');
+    const characterLabel = ALL_ITEMS.find(i => i.key === key)?.label || key;
+    if (!silent) addNotification(`${characterLabel} save failed`, `Could not save ${characterLabel}'s database entry: ${e.message}`, 'error', { kind:'database', key });
     return false;
   }
 }
@@ -1645,9 +1650,14 @@ document.getElementById('upload-file').onchange = async () => {
   try {
     await api('/api/files/' + encodeURIComponent(uploadKey), { method: 'POST', body: fd });
     dbStatusbar.textContent = 'Uploaded ' + f.name;
-    addNotification('File uploaded', `${f.name} was uploaded to ${ALL_ITEMS.find(i=>i.key===uploadKey)?.label || uploadKey}.`, 'success');
+    const characterLabel = ALL_ITEMS.find(i=>i.key===uploadKey)?.label || uploadKey;
+    addNotification(`${characterLabel} updated`, `A file was uploaded to ${characterLabel}'s database entry.`, 'success', { kind:'database', key:uploadKey });
     await loadCharacter(uploadKey);
-  } catch (e) { dbStatusbar.textContent = 'Upload failed: ' + e.message; addNotification('Upload failed', `${f.name}: ${e.message}`, 'error'); }
+  } catch (e) {
+    const characterLabel = ALL_ITEMS.find(i=>i.key===uploadKey)?.label || uploadKey;
+    dbStatusbar.textContent = 'Upload failed: ' + e.message;
+    addNotification(`${characterLabel} upload failed`, `Could not upload a file to ${characterLabel}'s database entry: ${e.message}`, 'error', { kind:'database', key:uploadKey });
+  }
   document.getElementById('upload-file').value = '';
 };
 
@@ -1656,9 +1666,9 @@ document.getElementById('upload-file').onchange = async () => {
 function notificationStorageKey() { return 'rustos_notifications_' + (currentUser || 'guest'); }
 function getNotifications() { try { const data=JSON.parse(localStorage.getItem(notificationStorageKey()) || '[]'); return Array.isArray(data) ? data : []; } catch { return []; } }
 function saveNotifications(items) { localStorage.setItem(notificationStorageKey(), JSON.stringify(items.slice(0,100))); renderNotifications(); }
-function addNotification(title, message, type='info') {
+function addNotification(title, message, type='info', source=null) {
   const items=getNotifications();
-  items.unshift({id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())), title, message, type, createdAt:new Date().toISOString(), read:false});
+  items.unshift({id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())), title, message, type, source, createdAt:new Date().toISOString(), read:false});
   saveNotifications(items);
 }
 function renderNotifications() {
@@ -1666,9 +1676,49 @@ function renderNotifications() {
   const unread=items.filter(x=>!x.read).length;
   document.getElementById('notification-count').textContent=unread ? String(unread>99?'99+':unread) : '';
   const list=document.getElementById('notifications-list');
-  list.innerHTML=items.length ? items.map(item=>`<article class="notification-item ${item.read?'':'unread'}"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(new Date(item.createdAt).toLocaleString())} · ${escapeHTML(item.type || 'info')}</small><p>${escapeHTML(item.message)}</p></article>`).join('') : '<div class="system-empty">No notifications yet.</div>';
-  document.getElementById('notifications-status').textContent=`${unread} unread · Stored on this device`;
+  list.innerHTML=items.length ? items.map(item=>`<article class="notification-item ${item.read?'':'unread'}" role="button" tabindex="0" data-notification-id="${escapeHTML(item.id)}" title="Double-click to open the source"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(new Date(item.createdAt).toLocaleString())} · ${escapeHTML(item.type || 'info')}</small><p>${escapeHTML(item.message)}</p></article>`).join('') : '<div class="system-empty">No notifications yet.</div>';
+  document.getElementById('notifications-status').textContent=`${unread} unread · Double-click a notification to open its source`;
 }
+async function openNotificationSource(notification) {
+  const source = notification?.source;
+  if (source?.kind === 'database' && source.key) {
+    closeWindow('notifications');
+    openWindow('database');
+    await navigateToItem(source.key);
+    return;
+  }
+  if (source?.kind === 'updatelog' || notification?.type === 'update') {
+    closeWindow('notifications');
+    openWindow('updatelog');
+    await loadUpdates();
+    if (source?.updateId) {
+      const target = [...updatesList.querySelectorAll('.update-entry')].find(el => el.dataset.updateId === String(source.updateId));
+      if (target) {
+        target.scrollIntoView({ behavior:'smooth', block:'center' });
+        target.classList.add('notification-target');
+        setTimeout(() => target.classList.remove('notification-target'), 2500);
+      }
+    }
+  }
+}
+const notificationsList = document.getElementById('notifications-list');
+notificationsList.addEventListener('dblclick', async e => {
+  const row = e.target.closest('[data-notification-id]');
+  if (!row) return;
+  const items = getNotifications();
+  const item = items.find(x => x.id === row.dataset.notificationId);
+  if (!item) return;
+  item.read = true;
+  saveNotifications(items);
+  await openNotificationSource(item);
+});
+notificationsList.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest('[data-notification-id]');
+  if (!row) return;
+  e.preventDefault();
+  row.dispatchEvent(new MouseEvent('dblclick', { bubbles:true }));
+});
 function openNotifications() { closeStartMenu(); openWindow('notifications'); renderNotifications(); }
 document.getElementById('open-updatelog-from-notifications').addEventListener('click', () => { closeWindow('notifications'); openWindow('updatelog'); loadUpdates(); });
 document.getElementById('mark-notifications-read').addEventListener('click',()=>saveNotifications(getNotifications().map(x=>({...x,read:true}))));
@@ -1727,7 +1777,7 @@ function renderUpdates() {
     return;
   }
   updatesList.innerHTML = updatesCache.map(item => `
-    <article class="update-entry">
+    <article class="update-entry" data-update-id="${escapeHTML(item.id)}">
       <h3>${escapeHTML(item.title)}</h3>
       <time datetime="${escapeHTML(item.date)}">${escapeHTML(new Date(item.date + 'T00:00:00').toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}))}</time>
       <div class="update-entry-content">${escapeHTML(item.content)}</div>
@@ -1743,7 +1793,7 @@ async function loadUpdates(options = {}) {
     updatesCache = Array.isArray(result.updates) ? result.updates : [];
     const currentIds = updatesCache.map(x=>x.id);
     if (Array.isArray(previousIds)) {
-      updatesCache.filter(x=>!previousIds.includes(x.id)).forEach(x=>addNotification('New RustOS update', `${x.title} · ${x.date}`, 'update'));
+      updatesCache.filter(x=>!previousIds.includes(x.id)).forEach(x=>addNotification('New RustOS update', `${x.title} · ${x.date}`, 'update', { kind:'updatelog', updateId:x.id }));
     }
     localStorage.setItem('rustos_seen_updates_' + (currentUser || 'guest'), JSON.stringify(currentIds));
     updatesCache.sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
