@@ -2,10 +2,10 @@
   {
     "id": "eeb2b2f8-522b-4758-9210-04c32ee06535",
     "date": "2026-12-13",
-    "title": "Update 0.4 - Update Log + Mobile access",
+    "title": "Update 0.4.1 - Update Log + Mobile access",
     "content": "Added an Update log to the start menu\nAdded access to use a mobile device - now the OS works on a phone correctly!\nBug fixes bcs it always needs to be in the update log",
     "createdAt": "2026-12-13T14:34:17.169Z",
-    "updatedAt": "2026-12-13T14:34:17.169Z"
+    "updatedAt": "2026-12-13T15:10:47.778Z"
   },
   {
     "id": "85c568b5-ba88-4afc-8894-5a199b07f839",
