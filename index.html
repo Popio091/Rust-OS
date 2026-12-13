@@ -657,11 +657,53 @@
     .update-editor label.full, .update-editor .editor-actions { grid-column:1; }
     .updates-toolbar { padding:9px 10px; }
     #updates-list { padding:10px; }
+    #database-tools { gap:6px; }
+    #database-filter-name { flex-basis:100%; }
+    #database-filter-category { flex:1 1 130px; }
+    #database-tools button { flex:1 1 90px; }
+    #notifications-btn { padding:0 8px; }
+    #start-search { min-height:44px; font-size:16px; }
   }
   @media (max-width: 420px) {
     .char-image-frame { width:76px; height:76px; flex-basis:76px; }
     .text-filename { min-width:60px; }
     #clock { max-width:80px; }
+  }
+
+
+  /* ---------- Global Search, Advanced Filters and Notifications ---------- */
+  .system-toolbar { display:flex; align-items:center; gap:7px; padding:8px 10px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); flex-wrap:wrap; }
+  .system-toolbar input, .system-toolbar select, .search-controls input, .search-controls select { min-width:0; padding:8px 9px; color:#f2f6ff; background:#101114; border:1px solid #424852; border-radius:4px; font:inherit; }
+  .system-toolbar input { flex:1 1 150px; }
+  .system-toolbar select { flex:0 1 150px; }
+  .system-toolbar button, .search-controls button, .notification-actions button { padding:8px 11px; color:#fff; background:#174d86; border:1px solid #2878c6; border-radius:4px; cursor:pointer; }
+  .system-toolbar button:hover, .search-controls button:hover, .notification-actions button:hover { background:#2168aa; }
+  #window-search .window-body, #window-notifications .window-body { display:flex; flex-direction:column; overflow:hidden; }
+  .search-controls { display:grid; grid-template-columns:minmax(160px,1fr) 150px 140px auto; gap:8px; padding:12px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); }
+  #search-results, #notifications-list { flex:1; min-height:0; overflow:auto; padding:12px; }
+  .search-result, .notification-item { padding:11px 12px; margin-bottom:8px; border:1px solid #343a44; border-radius:5px; background:#202329; color:var(--dark-text); }
+  .search-result { cursor:pointer; }
+  .search-result:hover { border-color:#2878c6; background:#252d39; }
+  .search-result strong, .notification-item strong { display:block; color:#fff; font-size:13px; }
+  .search-result small, .notification-item small { display:block; margin-top:4px; color:#8ebce9; font-size:11px; }
+  .search-result p, .notification-item p { margin:7px 0 0; color:#c2c9d4; font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .system-empty { padding:28px 12px; color:var(--dark-text-dim); text-align:center; font-size:13px; }
+  .notification-item.unread { border-left:3px solid #00aaff; background:#202b39; }
+  .notification-actions { display:flex; justify-content:flex-end; gap:8px; padding:10px 12px; background:var(--dark-panel); border-bottom:1px solid var(--dark-border); }
+  #notifications-btn { position:relative; min-width:42px; padding:0 10px; color:#dceaff; background:transparent; border:0; cursor:pointer; font-size:18px; }
+  #notifications-btn:hover { background:rgba(255,255,255,.1); }
+  #notification-count { position:absolute; top:4px; right:3px; min-width:15px; height:15px; padding:0 4px; border-radius:10px; background:#d83b52; color:#fff; font-size:9px; line-height:15px; font-weight:700; }
+  #notification-count:empty { display:none; }
+  #start-search { width:100%; margin:0 0 8px; padding:9px 10px; color:#fff; background:#081a31; border:1px solid #1763a5; border-radius:5px; font:inherit; }
+  #start-search:focus, .search-controls input:focus, .search-controls select:focus, .system-toolbar input:focus, .system-toolbar select:focus { outline:1px solid #168cff; border-color:#168cff; }
+  #database-tools .filter-label { color:#91a9c5; font-size:11px; }
+  @media (max-width:820px) {
+    .search-controls { grid-template-columns:1fr 1fr; }
+    .search-controls input { grid-column:1/-1; min-height:42px; font-size:16px; }
+    .search-controls select, .search-controls button { min-height:42px; font-size:14px; }
+    .system-toolbar { padding:8px; }
+    .system-toolbar input, .system-toolbar select, .system-toolbar button { min-height:40px; font-size:14px; }
+    #notifications-btn { min-width:42px; }
   }
 
 </style>
@@ -723,6 +765,13 @@
       <div class="win-btn" data-action="maximize" data-target="database">&#x25a1;</div>
       <div class="win-btn close" data-action="close" data-target="database">&#x2715;</div>
     </div>
+    <div class="system-toolbar" id="database-tools">
+      <span class="filter-label">Filter:</span>
+      <input id="database-filter-name" type="search" placeholder="Name or category…" aria-label="Filter database entries by name or category">
+      <select id="database-filter-category" aria-label="Filter by category"><option value="all">All categories</option><option value="characters">Characters</option><option value="artifacts">Artifacts</option><option value="verses">Verses</option><option value="transformations">Transformations</option></select>
+      <button id="database-filter-clear" type="button">Clear</button>
+      <button id="open-global-search" type="button">Global Search</button>
+    </div>
     <div class="window-body">
       <!-- Folder lists are built by renderDatabaseItems() from the CATEGORIES array in the
            script below. To add an entry: add it to the right category's array (or a new
@@ -777,6 +826,31 @@
     <div class="status-bar" id="updates-status">Read-only update history</div>
   </div>
 
+  <!-- Global Search -->
+  <div class="window hidden" id="window-search" style="left: 190px; top: 80px; width: 700px; height: 520px;">
+    <div class="titlebar"><span class="title-icon" aria-hidden="true">⌕</span><div class="title-text">Global Search</div><div class="win-btn" data-action="minimize" data-target="search">&#x2013;</div><div class="win-btn" data-action="maximize" data-target="search">&#x25a1;</div><div class="win-btn close" data-action="close" data-target="search">&#x2715;</div></div>
+    <div class="window-body">
+      <form class="search-controls" id="global-search-form">
+        <input id="global-search-query" type="search" placeholder="Search database files and updates…" autocomplete="off" required>
+        <select id="global-search-category" aria-label="Filter results by category"><option value="all">All categories</option><option value="characters">Characters</option><option value="artifacts">Artifacts</option><option value="verses">Verses</option><option value="transformations">Transformations</option><option value="updates">Update Log</option></select>
+        <select id="global-search-type" aria-label="Filter database results by file type"><option value="all">All file types</option><option value="text">Text files</option><option value="image">Images</option></select>
+        <button type="submit">Search</button>
+      </form>
+      <div id="search-results" aria-live="polite"><div class="system-empty">Search across RustOS database files and Update Log entries.</div></div>
+    </div>
+    <div class="status-bar" id="search-status">Ready</div>
+  </div>
+
+  <!-- Notification Centre -->
+  <div class="window hidden" id="window-notifications" style="left: 260px; top: 110px; width: 520px; height: 480px;">
+    <div class="titlebar"><span class="title-icon" aria-hidden="true">♧</span><div class="title-text">Notifications</div><div class="win-btn" data-action="minimize" data-target="notifications">&#x2013;</div><div class="win-btn" data-action="maximize" data-target="notifications">&#x25a1;</div><div class="win-btn close" data-action="close" data-target="notifications">&#x2715;</div></div>
+    <div class="window-body">
+      <div class="notification-actions"><button id="mark-notifications-read" type="button">Mark all as read</button><button id="clear-notifications" type="button">Clear all</button></div>
+      <div id="notifications-list" aria-live="polite"><div class="system-empty">No notifications yet.</div></div>
+    </div>
+    <div class="status-bar" id="notifications-status">Notifications are stored on this device.</div>
+  </div>
+
 </div>
 
 <div id="taskbar">
@@ -786,12 +860,16 @@
   <div class="taskbar-divider"></div>
   <div id="taskbar-items"></div>
   <div id="account-area"><span id="account-name"></span></div>
+  <button id="notifications-btn" type="button" aria-label="Open notifications" title="Notifications">♧<span id="notification-count"></span></button>
   <div id="clock"></div>
 </div>
 <div id="start-menu" aria-hidden="true">
   <div class="start-left">
     <div class="start-user"><div class="start-logo-large">R</div><div><strong id="start-menu-account">RustOS</strong><small id="start-menu-role">Account</small></div></div>
     <div class="start-section-title">RustOS</div>
+    <input id="start-search" type="search" placeholder="Search RustOS…" aria-label="Search RustOS">
+    <button class="start-menu-action" id="start-global-search"><span class="start-menu-icon">⌕</span>Global Search</button>
+    <button class="start-menu-action" id="start-notifications"><span class="start-menu-icon">♧</span>Notifications</button>
     <button class="start-menu-action" id="start-updatelog"><span class="start-menu-icon">◷</span>Update Log</button>
      <button class="start-menu-action" id="start-database"><span class="start-menu-icon">▤</span>Database <span style="margin-left:auto">›</span></button>
     <button class="start-menu-action" id="start-characters"><span class="start-menu-icon">♙</span>Characters</button>
@@ -1092,7 +1170,9 @@ const windows = {
     title: 'Database',
     iconSVG: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="10" rx="16" ry="6" fill="#4fc3f7"/><path fill="#29b6f6" d="M8 10v10c0 3.3 7.2 6 16 6s16-2.7 16-6V10c0 3.3-7.2 6-16 6S8 13.3 8 10z"/><path fill="#039be5" d="M8 20v10c0 3.3 7.2 6 16 6s16-2.7 16-6V20c0 3.3-7.2 6-16 6S8 23.3 8 20z"/><path fill="#0277bd" d="M8 30v6c0 3.3 7.2 6 16 6s16-2.7 16-6v-6c0-3.3-7.2-6-16-6S8 33.3 8 30z"/></svg>`
   },
-  updatelog: { el: document.getElementById('window-updatelog'), title: 'Update Log', iconSVG: '<span aria-hidden="true">◷</span>' }
+  updatelog: { el: document.getElementById('window-updatelog'), title: 'Update Log', iconSVG: '<span aria-hidden="true">◷</span>' },
+  search: { el: document.getElementById('window-search'), title: 'Global Search', iconSVG: '<span aria-hidden="true">⌕</span>' },
+  notifications: { el: document.getElementById('window-notifications'), title: 'Notifications', iconSVG: '<span aria-hidden="true">♧</span>' }
 };
 
 let zCounter = 10, maximizedState = {}, currentUser = null, canEdit = false;
@@ -1132,6 +1212,11 @@ document.addEventListener('click', closeStartMenu);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStartMenu(); });
 applyBackground(localStorage.getItem('rustos_background') || 'rustos');
 document.getElementById('start-updatelog').addEventListener('click', () => { closeStartMenu(); openWindow('updatelog'); loadUpdates(); });
+document.getElementById('start-global-search').addEventListener('click', () => { closeStartMenu(); openWindow('search'); document.getElementById('global-search-query').focus(); });
+document.getElementById('start-notifications').addEventListener('click', () => { closeStartMenu(); openNotifications(); });
+document.getElementById('open-global-search').addEventListener('click', () => { openWindow('search'); document.getElementById('global-search-query').focus(); });
+document.getElementById('notifications-btn').addEventListener('click', openNotifications);
+document.getElementById('start-search').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const q=e.target.value.trim(); closeStartMenu(); openWindow('search'); document.getElementById('global-search-query').value=q; if(q) runGlobalSearch(); document.getElementById('global-search-query').focus(); } });
 
 ['database','characters','artifacts','verses','transformations'].forEach(key => {
   const btn = document.getElementById('start-' + key);
@@ -1302,12 +1387,13 @@ function categoryContainer(id) { return document.getElementById('folder-sidebar-
 function updateFolderEmptyStates() {
   if (!currentCategory) return;
   const cat = CATEGORIES.find(c => c.id === currentCategory);
-  const q = document.getElementById('folder-search').value.trim().toLowerCase();
+  const q = (document.getElementById('folder-search').value + ' ' + document.getElementById('database-filter-name').value).trim().toLowerCase();
   const items = [...categoryContainer(currentCategory).querySelectorAll('.folder-item')];
   const visibleCount = items.filter(i => !i.classList.contains('filtered-out')).length;
   emptyMsgEl.textContent = 'No ' + cat.label.toLowerCase() + ' yet.';
   emptyMsgEl.style.display = (items.length === 0) ? 'block' : 'none';
-  noResultsEl.style.display = (items.length > 0 && q && visibleCount === 0) ? 'block' : 'none';
+  const categoryFilter = document.getElementById('database-filter-category').value;
+  noResultsEl.style.display = (items.length > 0 && visibleCount === 0 && (q || categoryFilter !== 'all')) ? 'block' : 'none';
 }
 
 function openCategory(id) {
@@ -1320,6 +1406,7 @@ function openCategory(id) {
   CATEGORIES.forEach(c => { categoryContainer(c.id).style.display = c.id === id ? 'block' : 'none'; });
   document.getElementById('folder-search').value = '';
   folderItems.forEach(i => i.classList.remove('filtered-out'));
+  applyDatabaseFilters();
   updateFolderEmptyStates();
 }
 
@@ -1329,6 +1416,7 @@ function backToRoot() {
   folderRoot.style.display = 'block';
   folderCategoryView.style.display = 'none';
   folderItems.forEach(i => i.classList.remove('active'));
+  applyDatabaseFilters();
   document.querySelectorAll('.char-panel').forEach(p => p.classList.remove('active'));
   charEmpty.style.display = 'flex';
 }
@@ -1349,6 +1437,34 @@ document.getElementById('folder-search').addEventListener('input', e => {
     item.classList.toggle('filtered-out', !match);
   });
   updateFolderEmptyStates();
+});
+
+// Cross-category database filters. The category selector controls the root folder list;
+// the text filter narrows category names and entries without changing stored data.
+function applyDatabaseFilters() {
+  const q = document.getElementById('database-filter-name').value.trim().toLowerCase();
+  const category = document.getElementById('database-filter-category').value;
+  document.querySelectorAll('.category-folder-item').forEach(el => {
+    const cat = CATEGORIES.find(c => c.id === el.dataset.category);
+    const match = (category === 'all' || category === el.dataset.category) && (!q || cat.label.toLowerCase().includes(q) || cat.items.some(i => i.label.toLowerCase().includes(q)));
+    el.style.display = match ? 'flex' : 'none';
+  });
+  const localQuery = document.getElementById('folder-search').value.trim().toLowerCase();
+  folderItems.forEach(el => {
+    const item = ALL_ITEMS.find(i => i.key === el.dataset.char);
+    const matchesGlobal = !q || item.label.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+    const matchesLocal = !localQuery || item.label.toLowerCase().includes(localQuery);
+    const match = (category === 'all' || category === item.category) && matchesGlobal && matchesLocal;
+    el.classList.toggle('filtered-out', !match);
+  });
+  if (currentCategory) updateFolderEmptyStates();
+}
+document.getElementById('database-filter-name').addEventListener('input', applyDatabaseFilters);
+document.getElementById('database-filter-category').addEventListener('change', applyDatabaseFilters);
+document.getElementById('database-filter-clear').addEventListener('click', () => {
+  document.getElementById('database-filter-name').value='';
+  document.getElementById('database-filter-category').value='all';
+  applyDatabaseFilters();
 });
 async function selectItem(key) {
   document.querySelector('#window-database .window-body').classList.remove('mobile-show-category');
@@ -1446,9 +1562,11 @@ async function doSaveCharacterText(key, { silent } = {}) {
     await api('/api/files/' + encodeURIComponent(key) + '/' + encodeURIComponent(name), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
     if (ta.value === content) saveBtn.classList.remove('unsaved'); // only clear if nothing changed while this save was in flight
     dbStatusbar.textContent = (silent ? 'Autosaved ' : 'Saved ') + name;
+    if (!silent) addNotification('Database saved', `${name} was saved successfully.`, 'success');
     return true;
   } catch (e) {
     dbStatusbar.textContent = 'Save failed: ' + e.message;
+    if (!silent) addNotification('Save failed', `${name}: ${e.message}`, 'error');
     return false;
   }
 }
@@ -1527,11 +1645,68 @@ document.getElementById('upload-file').onchange = async () => {
   try {
     await api('/api/files/' + encodeURIComponent(uploadKey), { method: 'POST', body: fd });
     dbStatusbar.textContent = 'Uploaded ' + f.name;
+    addNotification('File uploaded', `${f.name} was uploaded to ${ALL_ITEMS.find(i=>i.key===uploadKey)?.label || uploadKey}.`, 'success');
     await loadCharacter(uploadKey);
-  } catch (e) { dbStatusbar.textContent = 'Upload failed: ' + e.message; }
+  } catch (e) { dbStatusbar.textContent = 'Upload failed: ' + e.message; addNotification('Upload failed', `${f.name}: ${e.message}`, 'error'); }
   document.getElementById('upload-file').value = '';
 };
 
+
+// ---- Notification Centre (per-account, stored locally on this device) ----
+function notificationStorageKey() { return 'rustos_notifications_' + (currentUser || 'guest'); }
+function getNotifications() { try { const data=JSON.parse(localStorage.getItem(notificationStorageKey()) || '[]'); return Array.isArray(data) ? data : []; } catch { return []; } }
+function saveNotifications(items) { localStorage.setItem(notificationStorageKey(), JSON.stringify(items.slice(0,100))); renderNotifications(); }
+function addNotification(title, message, type='info') {
+  const items=getNotifications();
+  items.unshift({id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())), title, message, type, createdAt:new Date().toISOString(), read:false});
+  saveNotifications(items);
+}
+function renderNotifications() {
+  const items=getNotifications();
+  const unread=items.filter(x=>!x.read).length;
+  document.getElementById('notification-count').textContent=unread ? String(unread>99?'99+':unread) : '';
+  const list=document.getElementById('notifications-list');
+  list.innerHTML=items.length ? items.map(item=>`<article class="notification-item ${item.read?'':'unread'}"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(new Date(item.createdAt).toLocaleString())} · ${escapeHTML(item.type || 'info')}</small><p>${escapeHTML(item.message)}</p></article>`).join('') : '<div class="system-empty">No notifications yet.</div>';
+  document.getElementById('notifications-status').textContent=`${unread} unread · Stored on this device`;
+}
+function openNotifications() { closeStartMenu(); openWindow('notifications'); renderNotifications(); }
+document.getElementById('mark-notifications-read').addEventListener('click',()=>saveNotifications(getNotifications().map(x=>({...x,read:true}))));
+document.getElementById('clear-notifications').addEventListener('click',()=>saveNotifications([]));
+
+// ---- Global Search (full text in database files + Update Log) ----
+const searchResults=document.getElementById('search-results');
+const searchStatus=document.getElementById('search-status');
+function categoryLabel(id) { return CATEGORIES.find(c=>c.id===id)?.label || id; }
+async function runGlobalSearch() {
+  const query=document.getElementById('global-search-query').value.trim();
+  const category=document.getElementById('global-search-category').value;
+  const fileType=document.getElementById('global-search-type').value;
+  if(query.length<2) { searchResults.innerHTML='<div class="system-empty">Enter at least two characters to search.</div>'; return; }
+  searchResults.innerHTML='<div class="system-empty">Searching RustOS…</div>';
+  searchStatus.textContent='Searching';
+  try {
+    const dbPromise=(category==='updates') ? Promise.resolve({results:[]}) : api('/api/search?q='+encodeURIComponent(query)+'&type='+encodeURIComponent(fileType));
+    const [dbResult]=await Promise.all([dbPromise]);
+    const q=query.toLowerCase();
+    const updateResults=(category==='all'||category==='updates') ? updatesCache.filter(u=>(u.title+'\n'+u.content+'\n'+u.date).toLowerCase().includes(q)).map(u=>({kind:'update',id:u.id,title:u.title,subtitle:'Update Log · '+u.date,snippet:u.content.slice(0,260)})) : [];
+    const databaseResults=(category==='updates') ? [] : (dbResult.results||[]).map(r=>{const meta=ALL_ITEMS.find(i=>i.key===r.key);return {...r,category:meta?.category||'characters'};}).filter(r=>category==='all'||r.category===category).map(r=>({kind:'database',key:r.key,filename:r.filename,title:(ALL_ITEMS.find(i=>i.key===r.key)?.label || r.key),subtitle:categoryLabel(r.category)+' · '+r.filename,snippet:r.snippet}));
+    if (category==='all' && fileType==='all') {
+      const matchedKeys=new Set(databaseResults.map(r=>r.key));
+      ALL_ITEMS.filter(i=>!matchedKeys.has(i.key) && (i.label+' '+i.key).toLowerCase().includes(q)).forEach(i=>databaseResults.push({kind:'database',key:i.key,title:i.label,subtitle:categoryLabel(i.category)+' · Database entry',snippet:'Open this database entry.'}));
+    }
+    const results=[...databaseResults,...updateResults].slice(0,100);
+    if(!results.length) searchResults.innerHTML='<div class="system-empty">No matching results found.</div>';
+    else searchResults.innerHTML=results.map((r,i)=>`<article class="search-result" tabindex="0" role="button" data-result-kind="${r.kind}" data-result-key="${escapeHTML(r.key||r.id||'')}"><strong>${escapeHTML(r.title)}</strong><small>${escapeHTML(r.subtitle)}</small><p>${escapeHTML(r.snippet||'')}</p></article>`).join('');
+    searchStatus.textContent=`${results.length} result${results.length===1?'':'s'}${results.length===100?' · showing first 100':''}`;
+  } catch(e) { searchResults.innerHTML=`<div class="system-empty">Search failed: ${escapeHTML(e.message)}</div>`; searchStatus.textContent='Search unavailable'; }
+}
+document.getElementById('global-search-form').addEventListener('submit',e=>{e.preventDefault();runGlobalSearch();});
+searchResults.addEventListener('click',async e=>{
+  const result=e.target.closest('[data-result-kind]'); if(!result) return;
+  if(result.dataset.resultKind==='database') { closeWindow('search'); openWindow('database'); await navigateToItem(result.dataset.resultKey); }
+  else { closeWindow('search'); openWindow('updatelog'); loadUpdates(); }
+});
+searchResults.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const result=e.target.closest('[data-result-kind]');if(result){e.preventDefault();result.click();}}});
 
 // ---- Update Log app (separate API/storage from Database entries) ----
 let updatesCache = [];
@@ -1558,11 +1733,18 @@ function renderUpdates() {
       ${canEdit ? `<div class="update-entry-actions"><button type="button" data-edit-update="${escapeHTML(item.id)}">Edit</button><button type="button" class="delete-update" data-delete-update="${escapeHTML(item.id)}">Delete</button></div>` : ''}
     </article>`).join('');
 }
-async function loadUpdates() {
-  updatesList.innerHTML = '<div class="updates-empty">Loading updates…</div>';
+async function loadUpdates(options = {}) {
+  if (!options.silent) updatesList.innerHTML = '<div class="updates-empty">Loading updates…</div>';
   try {
     const result = await api('/api/updates');
+    let previousIds = null;
+    try { previousIds = JSON.parse(localStorage.getItem('rustos_seen_updates_' + (currentUser || 'guest')) || 'null'); } catch { previousIds = null; }
     updatesCache = Array.isArray(result.updates) ? result.updates : [];
+    const currentIds = updatesCache.map(x=>x.id);
+    if (Array.isArray(previousIds)) {
+      updatesCache.filter(x=>!previousIds.includes(x.id)).forEach(x=>addNotification('New RustOS update', `${x.title} · ${x.date}`, 'update'));
+    }
+    localStorage.setItem('rustos_seen_updates_' + (currentUser || 'guest'), JSON.stringify(currentIds));
     updatesCache.sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
     renderUpdates();
     updatesStatus.textContent = `${updatesCache.length} update${updatesCache.length === 1 ? '' : 's'} · ${canEdit ? 'Host editor' : 'Read-only'}`;
@@ -1618,9 +1800,10 @@ updateEditor.addEventListener('submit', async e => {
     await api(editingUpdateId ? '/api/updates/' + encodeURIComponent(editingUpdateId) : '/api/updates', {
       method: editingUpdateId ? 'PUT' : 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
     });
+    const wasEditing = Boolean(editingUpdateId);
     resetUpdateEditor();
     await loadUpdates();
-    updatesStatus.textContent = 'Update published.';
+    updatesStatus.textContent = wasEditing ? 'Update saved.' : 'Update published.';
   } catch (err) { updatesStatus.textContent = 'Save failed: ' + err.message; }
   finally { saveButton.disabled = false; }
 });
@@ -1635,6 +1818,9 @@ async function setUser() {
     document.getElementById('start-menu-role').textContent = u.role === 'editor' ? 'Admin / Full Access' : 'Read-only Access';
     document.getElementById('upload-row').classList.toggle('visible', canEdit);
     document.getElementById('new-update-btn').style.display = canEdit ? 'inline-block' : 'none';
+    renderNotifications();
+    await loadUpdates({silent:true});
+    if (!window.rustosUpdatePoll) window.rustosUpdatePoll = setInterval(() => { if (localStorage.getItem('rustos_token')) loadUpdates({silent:true}); }, 120000);
     ALL_ITEMS.map(i => i.key).forEach(k => {
       document.getElementById('textarea-' + k).readOnly = !canEdit;
       document.getElementById('save-text-' + k).disabled = !canEdit;

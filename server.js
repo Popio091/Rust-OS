@@ -139,6 +139,66 @@ async function githubPut(character, name, buffer, message) {
   return githubRequest('PUT', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}`, payload);
 }
 
+// Build a short-lived text index for Global Search. GitHub mode uses one recursive
+// tree request and fetches text blobs in small batches instead of listing every folder.
+let searchIndexCache = { builtAt: 0, entries: [] };
+const SEARCH_INDEX_TTL_MS = 90000;
+const SEARCHABLE_EXTENSIONS = new Set(['.txt','.md','.log','.csv']);
+const SEARCHABLE_IMAGE_EXTENSIONS = new Set(['.png','.jpg','.jpeg','.gif','.webp','.svg']);
+async function buildSearchIndex() {
+  if (Date.now() - searchIndexCache.builtAt < SEARCH_INDEX_TTL_MS) return searchIndexCache.entries;
+  const entries = [];
+  if (USE_GITHUB_STORAGE) {
+    const repo = `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}`;
+    const ref = await githubRequest('GET', `${repo}/git/ref/heads/${encodeURIComponent(GITHUB_BRANCH)}`);
+    const tree = await githubRequest('GET', `${repo}/git/trees/${encodeURIComponent(ref.object.sha)}?recursive=1`);
+    const prefix = GITHUB_PATH_PREFIX + '/';
+    const candidates = (tree.tree || []).filter(item => item.type === 'blob' && item.path.startsWith(prefix) && (item.size || 0) <= 1500000)
+      .map(item => {
+        const rest = item.path.slice(prefix.length).split('/');
+        return { key: rest[0], filename: rest.slice(1).join('/'), sha: item.sha };
+      })
+      .filter(item => ITEM_KEYS.includes(item.key) && item.filename && (SEARCHABLE_EXTENSIONS.has(path.extname(item.filename).toLowerCase()) || SEARCHABLE_IMAGE_EXTENSIONS.has(path.extname(item.filename).toLowerCase())));
+    let cursor = 0;
+    const workers = Array.from({length:6}, async () => {
+      while (cursor < candidates.length) {
+        const item = candidates[cursor++];
+        try {
+          const ext = path.extname(item.filename).toLowerCase();
+          if (SEARCHABLE_IMAGE_EXTENSIONS.has(ext)) { entries.push({key:item.key, filename:item.filename, content:'', image:true}); continue; }
+          const blob = await githubRequest('GET', `${repo}/git/blobs/${encodeURIComponent(item.sha)}`);
+          if (typeof blob.content !== 'string') continue;
+          const content = Buffer.from(blob.content.replace(/\n/g,''), 'base64').toString('utf8');
+          entries.push({key:item.key, filename:item.filename, content, image:false});
+        } catch (e) { console.warn('Global Search skipped a file:', item.key, item.filename, e.message); }
+      }
+    });
+    await Promise.all(workers);
+  } else {
+    for (const key of ITEM_KEYS) {
+      const dir = path.join(FILES, key);
+      if (!fs.existsSync(dir)) continue;
+      for (const filename of fs.readdirSync(dir)) {
+        const ext=path.extname(filename).toLowerCase();
+        if (!SEARCHABLE_EXTENSIONS.has(ext) && !SEARCHABLE_IMAGE_EXTENSIONS.has(ext)) continue;
+        const fp = path.join(dir, filename);
+        if (!fs.existsSync(fp) || !fs.statSync(fp).isFile()) continue;
+        const image=SEARCHABLE_IMAGE_EXTENSIONS.has(ext);
+        entries.push({key, filename, content:image?'':fs.readFileSync(fp,'utf8'), image});
+      }
+    }
+  }
+  searchIndexCache = {builtAt:Date.now(), entries};
+  return entries;
+}
+function makeSearchSnippet(content, query) {
+  const text = String(content || '').replace(/\s+/g,' ').trim();
+  const at = text.toLowerCase().indexOf(query.toLowerCase());
+  if (at < 0) return text.slice(0,220);
+  const start = Math.max(0, at - 90);
+  return (start ? '…' : '') + text.slice(start, Math.min(text.length, at + query.length + 130)) + (at + query.length + 130 < text.length ? '…' : '');
+}
+
 
 function updatesGitHubPath() { return [GITHUB_PATH_PREFIX, 'updates', 'updates.json'].join('/'); }
 async function githubGetUpdatesFile() {
@@ -299,6 +359,24 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { user: s.user, role: s.role }, headers);
     }
 
+    if (req.method === 'GET' && u.pathname === '/api/search') {
+      const s = requireAuth(req, res); if (!s) return;
+      const query = String(u.searchParams.get('q') || '').trim().slice(0,80);
+      const type = String(u.searchParams.get('type') || 'all');
+      if (query.length < 2) return json(res, 400, {error:'Search query must contain at least two characters.'}, headers);
+      if (!['all','text','image'].includes(type)) return json(res, 400, {error:'Invalid search type.'}, headers);
+      const q = query.toLowerCase();
+      const entries = await buildSearchIndex();
+      let results = entries.filter(item => {
+        const ext = path.extname(item.filename).toLowerCase();
+        if (type === 'text' && !SEARCHABLE_EXTENSIONS.has(ext)) return false;
+        if (type === 'image' && !SEARCHABLE_IMAGE_EXTENSIONS.has(ext)) return false;
+        return item.filename.toLowerCase().includes(q) || item.content.toLowerCase().includes(q);
+      }).map(item => ({key:item.key, filename:item.filename, snippet:makeSearchSnippet(item.content, q)}));
+      if (results.length > 100) results = results.slice(0,100);
+      return json(res, 200, {results, total:results.length, indexedFiles:entries.length}, headers);
+    }
+
 
     // Update Log is independent from Database files. All signed-in accounts may read;
     // only the editor/Host role may create, edit, or delete entries.
@@ -409,6 +487,7 @@ const server = http.createServer(async (req, res) => {
         } else {
           fs.writeFileSync(filePath(c, p.name), p.data);
         }
+        searchIndexCache.builtAt = 0;
         return json(res, 200, { ok: true, name: p.name }, headers);
       }
       if (req.method === 'PUT') {
@@ -423,6 +502,7 @@ const server = http.createServer(async (req, res) => {
           if (!fs.existsSync(fp)) return json(res, 404, { error: 'File not found' }, headers);
           fs.writeFileSync(fp, b.content, 'utf8');
         }
+        searchIndexCache.builtAt = 0;
         return json(res, 200, { ok: true }, headers);
       }
     }
