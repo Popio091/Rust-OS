@@ -14,5 +14,13 @@
     "content": "Idk the dates of the previous updates so here's a list of what they changed:\n\n* Database with characters and google\n* Database updated with Forms, Verses and Artifacts\n* Added working start menu\n* Added attaching files in database to eachother\n* Bug fixes becouse everyone puts that in for some reason\n* Removed TimeWire 🗿",
     "createdAt": "2026-12-13T14:49:12.510Z",
     "updatedAt": "2026-12-13T15:11:09.192Z"
+  },
+  {
+    "id": "172cd81c-17f0-47c8-89bb-421a6afdbe2c",
+    "date": "2026-12-13",
+    "title": "Update 0.4.2 - \"Notify me\"",
+    "content": "* Added Global search\n* Added notification system\n* Added advanced search in Database",
+    "createdAt": "2026-12-13T15:12:59.202Z",
+    "updatedAt": "2026-12-13T15:12:59.202Z"
   }
 ]
