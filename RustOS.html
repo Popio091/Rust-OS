@@ -845,7 +845,7 @@
   <div class="window hidden" id="window-notifications" style="left: 260px; top: 110px; width: 520px; height: 480px;">
     <div class="titlebar"><span class="title-icon" aria-hidden="true">♧</span><div class="title-text">Notifications</div><div class="win-btn" data-action="minimize" data-target="notifications">&#x2013;</div><div class="win-btn" data-action="maximize" data-target="notifications">&#x25a1;</div><div class="win-btn close" data-action="close" data-target="notifications">&#x2715;</div></div>
     <div class="window-body">
-      <div class="notification-actions"><button id="mark-notifications-read" type="button">Mark all as read</button><button id="clear-notifications" type="button">Clear all</button></div>
+      <div class="notification-actions"><button id="open-updatelog-from-notifications" type="button">Open Update Log</button><button id="mark-notifications-read" type="button">Mark all as read</button><button id="clear-notifications" type="button">Clear all</button></div>
       <div id="notifications-list" aria-live="polite"><div class="system-empty">No notifications yet.</div></div>
     </div>
     <div class="status-bar" id="notifications-status">Notifications are stored on this device.</div>
@@ -1670,6 +1670,7 @@ function renderNotifications() {
   document.getElementById('notifications-status').textContent=`${unread} unread · Stored on this device`;
 }
 function openNotifications() { closeStartMenu(); openWindow('notifications'); renderNotifications(); }
+document.getElementById('open-updatelog-from-notifications').addEventListener('click', () => { closeWindow('notifications'); openWindow('updatelog'); loadUpdates(); });
 document.getElementById('mark-notifications-read').addEventListener('click',()=>saveNotifications(getNotifications().map(x=>({...x,read:true}))));
 document.getElementById('clear-notifications').addEventListener('click',()=>saveNotifications([]));
 
