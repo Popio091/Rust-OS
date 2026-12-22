@@ -18,7 +18,7 @@ const MAX_UPLOAD = 10 * 1024 * 1024;
 // index.html) only needs a key to be listed *somewhere* here; storage itself doesn't
 // care which category a key belongs to. To add an entry: add its key here AND to the
 // matching category array in the frontend, then redeploy.
-const ITEM_KEYS = [
+let ITEM_KEYS = [
   'goku', 'sonic', 'goodwire', 'fg', 'rustthedgehog', 'bryce', 'milessa', 'flow',
   'tempest', 'tempestpendragon', 'artorius', 'comet', 'fluxen', 'takuya', 'takeru',
   'dawn', 'dusk', 'sorin', 'thedoctor', 'tinitus', 'lindoz', 'smudger', 'db',
@@ -248,6 +248,69 @@ function validateUpdate(bodyData) {
   return {date,title,content};
 }
 
+// Dynamic Database Manager metadata and persistent Activity Monitor history.
+const MANIFEST_RELATIVE_PATH = 'manifest.json';
+const ACTIVITY_RELATIVE_PATH = 'activity/activity.json';
+const DEFAULT_MANIFEST = { version: 1, categories: [] };
+function storedGithubPath(relativePath) {
+  return [GITHUB_PATH_PREFIX, ...String(relativePath).split('/').map(safePart)].join('/');
+}
+async function readStoredJson(relativePath, fallback) {
+  if (USE_GITHUB_STORAGE) {
+    const p = encodeURIComponent(storedGithubPath(relativePath));
+    try {
+      const file = await githubRequest('GET', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+      const blob = await githubRequest('GET', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/git/blobs/${encodeURIComponent(file.sha)}`);
+      return JSON.parse(Buffer.from(String(blob.content || '').replace(/\\n/g,''), 'base64').toString('utf8'));
+    } catch (e) { if (/not found/i.test(e.message)) return fallback; throw e; }
+  }
+  const fp = path.join(DATA, ...relativePath.split('/'));
+  if (!fs.existsSync(fp)) return fallback;
+  return JSON.parse(fs.readFileSync(fp, 'utf8'));
+}
+async function writeStoredJson(relativePath, value, message) {
+  const content = Buffer.from(JSON.stringify(value, null, 2) + '\n', 'utf8');
+  if (USE_GITHUB_STORAGE) {
+    const fullPath = storedGithubPath(relativePath);
+    const p = encodeURIComponent(fullPath);
+    let sha;
+    try {
+      const file = await githubRequest('GET', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+      sha = file.sha;
+    } catch (e) { if (!/not found/i.test(e.message)) throw e; }
+    const payload = { message, content:content.toString('base64'), branch:GITHUB_BRANCH, committer:{name:'RustOS',email:'rustos@users.noreply.github.com'} };
+    if (sha) payload.sha = sha;
+    await githubRequest('PUT', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}`, payload);
+    return;
+  }
+  const fp = path.join(DATA, ...relativePath.split('/'));
+  fs.mkdirSync(path.dirname(fp), {recursive:true});
+  const tmp = fp + '.tmp';
+  fs.writeFileSync(tmp, content);
+  fs.renameSync(tmp, fp);
+}
+async function readDatabaseManifest() {
+  const manifest = await readStoredJson(MANIFEST_RELATIVE_PATH, DEFAULT_MANIFEST);
+  if (!manifest || !Array.isArray(manifest.categories)) return DEFAULT_MANIFEST;
+  const dynamicKeys = manifest.categories.flatMap(c => Array.isArray(c.items) ? c.items.map(i => i.key) : []);
+  for (const key of dynamicKeys) if (typeof key === 'string' && /^[a-z0-9][a-z0-9_-]{0,59}$/.test(key) && !ITEM_KEYS.includes(key)) ITEM_KEYS.push(key);
+  return manifest;
+}
+async function writeDatabaseManifest(manifest) {
+  await writeStoredJson(MANIFEST_RELATIVE_PATH, manifest, 'RustOS: update database manifest');
+}
+async function recordActivity(actor, action, target, details = '') {
+  try {
+    const history = await readStoredJson(ACTIVITY_RELATIVE_PATH, []);
+    const entries = Array.isArray(history) ? history : [];
+    entries.unshift({ id:crypto.randomUUID(), actor:String(actor || 'System'), action:String(action), target:String(target), details:String(details || ''), timestamp:new Date().toISOString() });
+    await writeStoredJson(ACTIVITY_RELATIVE_PATH, entries.slice(0,500), 'RustOS: record activity');
+  } catch (e) { console.error('Could not record RustOS activity:', e.message); }
+}
+function validSlug(value) { return /^[a-z0-9][a-z0-9_-]{0,59}$/.test(String(value || '')); }
+function cleanLabel(value, max=80) { return String(value || '').trim().slice(0,max); }
+
+
 function corsHeaders(req) {
   const origin = req.headers.origin;
   const allowed = FRONTEND_ORIGIN && origin === FRONTEND_ORIGIN ? origin : null;
@@ -366,6 +429,7 @@ const server = http.createServer(async (req, res) => {
       if (query.length < 2) return json(res, 400, {error:'Search query must contain at least two characters.'}, headers);
       if (!['all','text','image'].includes(type)) return json(res, 400, {error:'Invalid search type.'}, headers);
       const q = query.toLowerCase();
+      await readDatabaseManifest();
       const entries = await buildSearchIndex();
       let results = entries.filter(item => {
         const ext = path.extname(item.filename).toLowerCase();
@@ -377,6 +441,52 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {results, total:results.length, indexedFiles:entries.length}, headers);
     }
 
+
+    // Database Manager manifest. Existing hardcoded entries remain the legacy baseline;
+    // this manifest stores only categories and entries created inside RustOS.
+    if (u.pathname === '/api/manager/manifest' && req.method === 'GET') {
+      const s = requireAuth(req, res); if (!s) return;
+      const manifest = await readDatabaseManifest();
+      return json(res, 200, {manifest}, headers);
+    }
+    if (u.pathname === '/api/manager/categories' && req.method === 'POST') {
+      const s = requireEditor(req, res); if (!s) return;
+      const b = JSON.parse((await body(req)).toString() || '{}');
+      const id = String(b.id || '').trim().toLowerCase();
+      const label = cleanLabel(b.label);
+      if (!validSlug(id) || !label) return json(res, 400, {error:'Enter a valid folder ID and name.'}, headers);
+      const manifest = await readDatabaseManifest();
+      if (['characters','artifacts','verses','transformations'].includes(id) || manifest.categories.some(c => c.id === id)) return json(res, 409, {error:'That folder ID already exists or is reserved.'}, headers);
+      manifest.categories.push({id,label,items:[]});
+      await writeDatabaseManifest(manifest);
+      await recordActivity(s.user, 'Created folder', label, `Category ID: ${id}`);
+      return json(res, 201, {ok:true,category:{id,label,items:[]},manifest}, headers);
+    }
+    if (u.pathname === '/api/manager/items' && req.method === 'POST') {
+      const s = requireEditor(req, res); if (!s) return;
+      const b = JSON.parse((await body(req)).toString() || '{}');
+      const key = String(b.key || '').trim().toLowerCase();
+      const label = cleanLabel(b.label);
+      const category = String(b.category || '').trim().toLowerCase();
+      if (!validSlug(key) || !label || !validSlug(category)) return json(res, 400, {error:'Enter a valid entry ID, name and folder.'}, headers);
+      const manifest = await readDatabaseManifest();
+      if (ITEM_KEYS.includes(key) || manifest.categories.some(c => (c.items || []).some(i => i.key === key))) return json(res, 409, {error:'That entry ID already exists.'}, headers);
+      const target = manifest.categories.find(c => c.id === category);
+      if (!target) return json(res, 404, {error:'Folder not found.'}, headers);
+      target.items = Array.isArray(target.items) ? target.items : [];
+      target.items.push({key,label});
+      await writeDatabaseManifest(manifest);
+      ITEM_KEYS.push(key);
+      if (!USE_GITHUB_STORAGE) fs.mkdirSync(path.join(FILES,key), {recursive:true});
+      searchIndexCache.builtAt = 0;
+      await recordActivity(s.user, 'Created database entry', label, `Folder: ${target.label} · ID: ${key}`);
+      return json(res, 201, {ok:true,item:{key,label,category},manifest}, headers);
+    }
+    if (u.pathname === '/api/activity' && req.method === 'GET') {
+      const s = requireAuth(req, res); if (!s) return;
+      const entries = await readStoredJson(ACTIVITY_RELATIVE_PATH, []);
+      return json(res, 200, {entries:Array.isArray(entries) ? entries.slice(0,300) : []}, headers);
+    }
 
     // Update Log is independent from Database files. All signed-in accounts may read;
     // only the editor/Host role may create, edit, or delete entries.
@@ -395,6 +505,7 @@ const server = http.createServer(async (req, res) => {
       const entry = {id:crypto.randomUUID(), ...data, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
       updates.push(entry);
       await writeUpdates(updates);
+      await recordActivity(s.user, 'Published Update Log entry', entry.title, entry.date);
       return json(res, 201, {ok:true, update:entry}, headers);
     }
     const updateMatch = u.pathname.match(/^\/api\/updates\/([^/]+)$/);
@@ -405,8 +516,10 @@ const server = http.createServer(async (req, res) => {
       const index = updates.findIndex(item => item.id === id);
       if (index < 0) return json(res, 404, {error:'Update not found'}, headers);
       if (req.method === 'DELETE') {
+        const deletedTitle = updates[index].title;
         updates.splice(index,1);
         await writeUpdates(updates);
+        await recordActivity(s.user, 'Deleted Update Log entry', deletedTitle || id, '');
         return json(res, 200, {ok:true}, headers);
       }
       let data;
@@ -414,6 +527,7 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return json(res, 400, {error:e.message || 'Invalid update'}, headers); }
       updates[index] = {...updates[index], ...data, updatedAt:new Date().toISOString()};
       await writeUpdates(updates);
+      await recordActivity(s.user, 'Edited Update Log entry', updates[index].title, updates[index].date);
       return json(res, 200, {ok:true, update:updates[index]}, headers);
     }
 
@@ -437,6 +551,7 @@ const server = http.createServer(async (req, res) => {
 
     if (u.pathname === '/api/files' && req.method === 'GET') {
       const s = requireAuth(req, res); if (!s) return;
+      await readDatabaseManifest();
       const c = u.searchParams.get('character');
       if (!ITEM_KEYS.includes(c)) return json(res, 400, { error: 'Invalid character' }, headers);
       let files;
@@ -455,6 +570,7 @@ const server = http.createServer(async (req, res) => {
 
     const match = u.pathname.match(/^\/api\/files\/([^/]+)(?:\/(.+))?$/);
     if (match) {
+      await readDatabaseManifest();
       const c = decodeURIComponent(match[1]);
       const n = match[2] && decodeURIComponent(match[2]);
       if (req.method === 'GET') {
@@ -488,6 +604,7 @@ const server = http.createServer(async (req, res) => {
           fs.writeFileSync(filePath(c, p.name), p.data);
         }
         searchIndexCache.builtAt = 0;
+        await recordActivity(s.user, 'Uploaded database file', p.name, `Entry: ${c}`);
         return json(res, 200, { ok: true, name: p.name }, headers);
       }
       if (req.method === 'PUT') {
@@ -503,6 +620,7 @@ const server = http.createServer(async (req, res) => {
           fs.writeFileSync(fp, b.content, 'utf8');
         }
         searchIndexCache.builtAt = 0;
+        await recordActivity(s.user, 'Edited database file', n, `Entry: ${c}`);
         return json(res, 200, { ok: true }, headers);
       }
     }

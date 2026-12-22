@@ -709,6 +709,27 @@
     #notifications-btn { min-width:42px; }
   }
 
+
+  /* Database Manager and Activity Monitor */
+  .manager-body, .activity-body { display:flex; flex-direction:column; min-height:0; overflow:auto; padding:14px; gap:12px; }
+  .manager-toolbar, .activity-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .manager-card { padding:12px; background:#1b2028; border:1px solid #394451; border-radius:5px; }
+  .manager-card h3 { margin:0 0 10px; color:#dcecff; font-size:14px; }
+  .manager-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .manager-form label { display:flex; flex-direction:column; gap:4px; color:#aab8c8; font-size:11px; }
+  .manager-form input, .manager-form select { min-width:0; width:100%; padding:8px; color:#fff; background:#10141a; border:1px solid #46515e; border-radius:3px; }
+  .manager-form button, .manager-toolbar button, .activity-toolbar button { min-height:34px; padding:7px 11px; color:#fff; background:#174d86; border:1px solid #2878c6; border-radius:3px; cursor:pointer; }
+  .manager-form .full { grid-column:1/-1; }
+  .manager-list { display:flex; flex-direction:column; gap:6px; }
+  .manager-row { display:flex; align-items:center; gap:8px; padding:8px; background:#12171e; border:1px solid #303a46; border-radius:4px; color:#dce5ef; font-size:12px; }
+  .manager-row small { margin-left:auto; color:#8191a4; }
+  .manager-status, .activity-status { color:#8eb8e5; font-size:11px; min-height:16px; }
+  .activity-entry { padding:10px 12px; border:1px solid #303a46; border-left:3px solid #168cff; border-radius:4px; background:#171c23; }
+  .activity-entry strong { display:block; color:#e4edf7; font-size:13px; }
+  .activity-entry p { margin:4px 0 0; color:#aab8c8; font-size:12px; overflow-wrap:anywhere; }
+  .activity-entry time { display:block; margin-top:5px; color:#7f91a6; font-size:10px; }
+  @media (max-width:560px) { .manager-form { grid-template-columns:1fr; } .manager-form .full { grid-column:1; } .manager-body,.activity-body { padding:9px; } }
+
 </style>
 </head>
 <body>
@@ -776,10 +797,7 @@
       <button id="open-global-search" type="button">Global Search</button>
     </div>
     <div class="window-body">
-      <!-- Folder lists are built by renderDatabaseItems() from the CATEGORIES array in the
-           script below. To add an entry: add it to the right category's array (or a new
-           category to CATEGORIES) AND to the flat ITEM_KEYS array near the top of
-           server.js, then redeploy. No HTML changes needed. -->
+      <!-- Folder lists are built from the legacy categories plus the server-backed manifest. -->
       <div class="folder-sidebar">
         <div id="folder-root">
           <div class="group-label">Database</div>
@@ -806,6 +824,24 @@
     <div class="status-bar" id="db-statusbar">Ready</div>
   </div>
 
+
+  <!-- Database Manager -->
+  <div class="window hidden" id="window-databasemanager" style="left:180px;top:75px;width:720px;height:540px;">
+    <div class="titlebar"><span class="title-icon" aria-hidden="true">▣</span><div class="title-text">Database Manager</div><div class="win-btn" data-action="minimize" data-target="databasemanager">&#x2013;</div><div class="win-btn" data-action="maximize" data-target="databasemanager">&#x25a1;</div><div class="win-btn close" data-action="close" data-target="databasemanager">&#x2715;</div></div>
+    <div class="manager-body">
+      <div class="manager-card"><h3>Create a folder / category</h3><form id="manager-category-form" class="manager-form"><label>Folder name<input id="manager-category-label" maxlength="80" placeholder="e.g. Locations" required></label><label>Folder ID<input id="manager-category-id" maxlength="60" placeholder="e.g. locations" pattern="[a-z0-9][a-z0-9_-]*" required></label><button class="full" type="submit">＋ Create folder</button></form></div>
+      <div class="manager-card"><h3>Add a database entry</h3><form id="manager-item-form" class="manager-form"><label>Entry name<input id="manager-item-label" maxlength="80" placeholder="e.g. Green Isles" required></label><label>Entry ID<input id="manager-item-key" maxlength="60" placeholder="e.g. greenisles" pattern="[a-z0-9][a-z0-9_-]*" required></label><label class="full">Folder<select id="manager-item-category" required></select></label><button class="full" type="submit">＋ Create entry</button></form></div>
+      <div class="manager-card"><h3>Upload a file to an entry</h3><form id="manager-upload-form" class="manager-form"><label>Database entry<select id="manager-upload-item" required></select></label><label>File<input id="manager-upload-file" type="file" required accept=".txt,.md,.log,.csv,.png,.jpg,.jpeg,.gif,.webp,.svg"></label><button class="full" type="submit">Upload file</button></form></div>
+      <div class="manager-card"><h3>Current database structure</h3><div id="manager-structure" class="manager-list"></div></div>
+      <div class="manager-status" id="manager-status" role="status">Host can manage the database. User has read-only access.</div>
+    </div>
+  </div>
+
+  <!-- Activity Monitor -->
+  <div class="window hidden" id="window-activitymonitor" style="left:240px;top:100px;width:650px;height:500px;">
+    <div class="titlebar"><span class="title-icon" aria-hidden="true">◷</span><div class="title-text">Activity Monitor</div><div class="win-btn" data-action="minimize" data-target="activitymonitor">&#x2013;</div><div class="win-btn" data-action="maximize" data-target="activitymonitor">&#x25a1;</div><div class="win-btn close" data-action="close" data-target="activitymonitor">&#x2715;</div></div>
+    <div class="activity-body"><div class="activity-toolbar"><strong>Recent system activity</strong><button id="refresh-activity" type="button">Refresh</button></div><div id="activity-list" class="manager-list" aria-live="polite"><div class="updates-empty">Loading activity…</div></div><div id="activity-status" class="activity-status">Activity history is shared between accounts.</div></div>
+  </div>
 
   <!-- Update Log: separate from the Database. -->
   <div class="window hidden" id="window-updatelog" style="left: 230px; top: 95px; width: 650px; height: 500px;">
@@ -874,6 +910,8 @@
     <button class="start-menu-action" id="start-global-search"><span class="start-menu-icon">⌕</span>Global Search</button>
     <button class="start-menu-action" id="start-notifications"><span class="start-menu-icon">♧</span>Notifications</button>
     <button class="start-menu-action" id="start-updatelog"><span class="start-menu-icon">◷</span>Update Log</button>
+    <button class="start-menu-action" id="start-databasemanager"><span class="start-menu-icon">▣</span>Database Manager</button>
+    <button class="start-menu-action" id="start-activitymonitor"><span class="start-menu-icon">◴</span>Activity Monitor</button>
      <button class="start-menu-action" id="start-database"><span class="start-menu-icon">▤</span>Database <span style="margin-left:auto">›</span></button>
     <button class="start-menu-action" id="start-characters"><span class="start-menu-icon">♙</span>Characters</button>
     <button class="start-menu-action" id="start-artifacts"><span class="start-menu-icon">◇</span>Artifacts</button>
@@ -952,7 +990,7 @@ const CHARACTERS = [
 
 // ---- Artifacts shown in the Database window. Works exactly like CHARACTERS. ----
 // To add an artifact: add one entry here, add the matching key to the
-// ITEM_KEYS array near the top of server.js, then redeploy.
+// Database Manager can create entries without changing source code.
 const ARTIFACTS = [
   { key: 'chaosemeralds', label: 'Chaos Emeralds' },
   { key: 'superemeralds', label: 'Super Emeralds' },
@@ -963,7 +1001,7 @@ const ARTIFACTS = [
 
 // ---- Verses shown in the Database window. Works exactly like Characters/Artifacts. ----
 // To add a verse: add one entry here, add the matching key to the
-// ITEM_KEYS array near the top of server.js, then redeploy.
+// Database Manager can create entries without changing source code.
 const VERSES = [
   { key: 'timewireb', label: 'Time Wire (B) Verse' },
   { key: 'timewireg', label: 'Time Wire (G) Verse' },
@@ -975,7 +1013,7 @@ const VERSES = [
 
 // ---- Transformations shown in the Database window. Works exactly like the others. ----
 // To add a transformation: add one entry here, add the matching key to the
-// ITEM_KEYS array near the top of server.js, then redeploy.
+// Database Manager can create entries without changing source code.
 const TRANSFORMATIONS = [
   { key: 'superform', label: 'Super Form' },
   { key: 'darkform', label: 'Dark Form' },
@@ -1004,7 +1042,7 @@ const TRANSFORMATIONS = [
 // One category = one folder in the Database's root view. To add a whole new category
 // (not just a new entry in an existing one), add another { id, label, items } object here —
 // no HTML changes needed, renderDatabaseItems() builds everything from this list.
-const CATEGORIES = [
+let CATEGORIES = [
   { id: 'characters', label: 'Characters', items: CHARACTERS },
   { id: 'artifacts', label: 'Artifacts', items: ARTIFACTS },
   { id: 'verses', label: 'Verses', items: VERSES },
@@ -1013,7 +1051,7 @@ const CATEGORIES = [
 
 // Combined list used for anything that treats every folder the same way
 // (loading, saving, autosave, formatting, permissions).
-const ALL_ITEMS = CATEGORIES.flatMap(cat => cat.items.map(i => ({ ...i, category: cat.id })));
+let ALL_ITEMS = CATEGORIES.flatMap(cat => cat.items.map(i => ({ ...i, category: cat.id })));
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1142,6 +1180,9 @@ function renderDatabaseItems() {
   const root = document.getElementById('folder-root');
   const categoryView = document.getElementById('folder-category-view');
   const emptyMsgEl = document.getElementById('folder-empty-msg');
+  root.querySelectorAll('.category-folder-item').forEach(el => el.remove());
+  categoryView.querySelectorAll('.folder-group-items').forEach(el => el.remove());
+  area.querySelectorAll('.char-panel').forEach(el => el.remove());
   // Sorted alphabetically by display label within each category, so new entries just need
   // to be added to the right array below (in any order) — sidebar order is automatic.
   const sortByLabel = (a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' });
@@ -1174,6 +1215,8 @@ const windows = {
     iconSVG: `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="10" rx="16" ry="6" fill="#4fc3f7"/><path fill="#29b6f6" d="M8 10v10c0 3.3 7.2 6 16 6s16-2.7 16-6V10c0 3.3-7.2 6-16 6S8 13.3 8 10z"/><path fill="#039be5" d="M8 20v10c0 3.3 7.2 6 16 6s16-2.7 16-6V20c0 3.3-7.2 6-16 6S8 23.3 8 20z"/><path fill="#0277bd" d="M8 30v6c0 3.3 7.2 6 16 6s16-2.7 16-6v-6c0-3.3-7.2-6-16-6S8 33.3 8 30z"/></svg>`
   },
   updatelog: { el: document.getElementById('window-updatelog'), title: 'Update Log', iconSVG: '<span aria-hidden="true">◷</span>' },
+  databasemanager: { el: document.getElementById('window-databasemanager'), title: 'Database Manager', iconSVG: '<span aria-hidden="true">▣</span>' },
+  activitymonitor: { el: document.getElementById('window-activitymonitor'), title: 'Activity Monitor', iconSVG: '<span aria-hidden="true">◴</span>' },
   search: { el: document.getElementById('window-search'), title: 'Global Search', iconSVG: '<span aria-hidden="true">⌕</span>' },
   notifications: { el: document.getElementById('window-notifications'), title: 'Notifications', iconSVG: '<span aria-hidden="true">♧</span>' }
 };
@@ -1215,6 +1258,9 @@ document.addEventListener('click', closeStartMenu);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStartMenu(); });
 applyBackground(localStorage.getItem('rustos_background') || 'rustos');
 document.getElementById('start-updatelog').addEventListener('click', () => { closeStartMenu(); openWindow('updatelog'); loadUpdates(); });
+document.getElementById('start-databasemanager').addEventListener('click', () => { closeStartMenu(); openWindow('databasemanager'); refreshManagerView(); });
+document.getElementById('start-activitymonitor').addEventListener('click', () => { closeStartMenu(); openWindow('activitymonitor'); loadActivity(); });
+document.getElementById('refresh-activity').addEventListener('click', loadActivity);
 document.getElementById('start-global-search').addEventListener('click', () => { closeStartMenu(); openWindow('search'); document.getElementById('global-search-query').focus(); });
 document.getElementById('start-notifications').addEventListener('click', () => { closeStartMenu(); openNotifications(); });
 document.getElementById('open-global-search').addEventListener('click', () => { openWindow('search'); document.getElementById('global-search-query').focus(); });
@@ -1376,7 +1422,7 @@ async function loadCharacter(key) {
   dbStatusbar.textContent = `${d.files.length} file(s) in ${key}`;
 }
 
-const folderItems = document.querySelectorAll('.folder-item');
+let folderItems = document.querySelectorAll('.folder-item');
 const charEmpty = document.getElementById('char-empty');
 const folderRoot = document.getElementById('folder-root');
 const folderCategoryView = document.getElementById('folder-category-view');
@@ -1424,7 +1470,11 @@ function backToRoot() {
   charEmpty.style.display = 'flex';
 }
 
-document.querySelectorAll('.category-folder-item').forEach(el => el.onclick = () => openCategory(el.dataset.category));
+function bindDatabaseNavigation() {
+  folderItems = document.querySelectorAll('.folder-item');
+  document.querySelectorAll('.category-folder-item').forEach(el => el.onclick = () => openCategory(el.dataset.category));
+  }
+bindDatabaseNavigation();
 document.getElementById('folder-back-btn').onclick = backToRoot;
 document.getElementById('mobile-folder-back').onclick = () => {
   document.querySelector('#window-database .window-body').classList.remove('mobile-show-item');
@@ -1480,8 +1530,6 @@ async function selectItem(key) {
   charEmpty.style.display = 'none';
   try { await loadCharacter(key); } catch (e) { dbStatusbar.textContent = e.message; }
 }
-folderItems.forEach(item => item.onclick = () => selectItem(item.dataset.char));
-
 // Jumps to the folder a %Reference% link points to: switches category (if needed),
 // selects the folder, loads it, and scrolls it into view in the sidebar.
 async function navigateToItem(key) {
@@ -1600,7 +1648,8 @@ function setPreviewMode(key, showPreview) {
   }
 }
 
-ALL_ITEMS.map(i => i.key).forEach(key => {
+function bindCharacterPanelEvents() {
+  ALL_ITEMS.map(i => i.key).forEach(key => {
   const ta = document.getElementById('textarea-' + key);
   const saveBtn = document.getElementById('save-text-' + key);
   ta.oninput = () => {
@@ -1630,6 +1679,8 @@ ALL_ITEMS.map(i => i.key).forEach(key => {
     if (canEdit) setPreviewMode(key, false); // click anywhere else in own preview switches back to editing
   });
 });
+}
+bindCharacterPanelEvents();
 
 const autosaveToggle = document.getElementById('autosave-toggle');
 autosaveToggle.checked = autosaveEnabled;
@@ -1859,16 +1910,101 @@ updateEditor.addEventListener('submit', async e => {
   finally { saveButton.disabled = false; }
 });
 
+// Load dynamic categories and entries created through Database Manager.
+async function loadDatabaseManifest() {
+  const result = await api('/api/manager/manifest');
+  const manifest = result.manifest || {categories:[]};
+  const merged = CATEGORIES.map(c => ({...c, items:[...c.items]}));
+  for (const dynamicCategory of (manifest.categories || [])) {
+    let category = merged.find(c => c.id === dynamicCategory.id);
+    if (!category) { category = {id:dynamicCategory.id,label:dynamicCategory.label,items:[]}; merged.push(category); }
+    else if (dynamicCategory.label) category.label = dynamicCategory.label;
+    for (const item of (dynamicCategory.items || [])) if (!category.items.some(x => x.key === item.key)) category.items.push(item);
+  }
+  CATEGORIES = merged;
+  ALL_ITEMS = CATEGORIES.flatMap(cat => cat.items.map(i => ({...i,category:cat.id})));
+  const categoryFilter = document.getElementById('database-filter-category');
+  const selectedCategory = categoryFilter.value;
+  categoryFilter.innerHTML = '<option value="all">All categories</option>' + CATEGORIES.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+  categoryFilter.value = CATEGORIES.some(c=>c.id===selectedCategory) ? selectedCategory : 'all';
+  const searchCategory = document.getElementById('global-search-category');
+  if (searchCategory) {
+    const selectedSearchCategory = searchCategory.value;
+    searchCategory.innerHTML = '<option value="all">All categories</option>' + CATEGORIES.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('') + '<option value="updates">Update Log</option>';
+    searchCategory.value = [...CATEGORIES.map(c=>c.id),'updates'].includes(selectedSearchCategory) ? selectedSearchCategory : 'all';
+  }
+  renderDatabaseItems();
+  bindDatabaseNavigation();
+  bindCharacterPanelEvents();
+  applyDatabaseFilters();
+}
+function refreshManagerView() {
+  const categorySelect = document.getElementById('manager-item-category');
+  const uploadSelect = document.getElementById('manager-upload-item');
+  categorySelect.innerHTML = CATEGORIES.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+  uploadSelect.innerHTML = ALL_ITEMS.map(i=>`<option value="${esc(i.key)}">${esc(i.label)}</option>`).join('');
+  const structure = document.getElementById('manager-structure');
+  structure.innerHTML = CATEGORIES.map(c=>`<div class="manager-row"><strong>📁 ${esc(c.label)}</strong><small>${c.items.length} entr${c.items.length===1?'y':'ies'}</small></div>` + c.items.slice().sort((a,b)=>a.label.localeCompare(b.label)).map(i=>`<div class="manager-row" style="margin-left:18px"><span>▤ ${esc(i.label)}</span><small>${esc(i.key)}</small></div>`).join('')).join('');
+  document.getElementById('manager-category-id').value = '';
+}
+document.getElementById('manager-category-label').addEventListener('input', e => {
+  const id = document.getElementById('manager-category-id');
+  if (!id.dataset.edited) id.value = e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+});
+document.getElementById('manager-category-id').addEventListener('input', e => { e.target.dataset.edited = '1'; });
+document.getElementById('manager-item-label').addEventListener('input', e => {
+  const id = document.getElementById('manager-item-key');
+  if (!id.dataset.edited) id.value = e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+});
+document.getElementById('manager-item-key').addEventListener('input', e => { e.target.dataset.edited = '1'; });
+document.getElementById('manager-category-form').addEventListener('submit', async e => {
+  e.preventDefault(); if (!canEdit) return;
+  const status = document.getElementById('manager-status');
+  const payload = {label:document.getElementById('manager-category-label').value.trim(),id:document.getElementById('manager-category-id').value.trim()};
+  try { await api('/api/manager/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); await loadDatabaseManifest(); refreshManagerView(); e.target.reset(); document.getElementById('manager-category-id').dataset.edited=''; status.textContent = `Created folder ${payload.label}.`; addNotification('Database folder created',payload.label,'success'); }
+  catch(err) { status.textContent = 'Could not create folder: '+err.message; }
+});
+document.getElementById('manager-item-form').addEventListener('submit', async e => {
+  e.preventDefault(); if (!canEdit) return;
+  const status = document.getElementById('manager-status');
+  const payload = {label:document.getElementById('manager-item-label').value.trim(),key:document.getElementById('manager-item-key').value.trim(),category:document.getElementById('manager-item-category').value};
+  try { await api('/api/manager/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); await loadDatabaseManifest(); refreshManagerView(); e.target.reset(); document.getElementById('manager-item-key').dataset.edited=''; status.textContent = `Created database entry ${payload.label}.`; addNotification('Database entry created',payload.label,'success',{kind:'database',key:payload.key}); }
+  catch(err) { status.textContent = 'Could not create entry: '+err.message; }
+});
+document.getElementById('manager-upload-form').addEventListener('submit', async e => {
+  e.preventDefault(); if (!canEdit) return;
+  const key = document.getElementById('manager-upload-item').value;
+  const file = document.getElementById('manager-upload-file').files[0];
+  if (!key || !file) return;
+  const status = document.getElementById('manager-status');
+  const fd = new FormData(); fd.append('file',file);
+  try { await api('/api/files/'+encodeURIComponent(key),{method:'POST',body:fd}); await loadCharacter(key); status.textContent = `Uploaded ${file.name} to ${ALL_ITEMS.find(i=>i.key===key)?.label || key}.`; addNotification(`${ALL_ITEMS.find(i=>i.key===key)?.label || key} updated`,'A file was uploaded through Database Manager.','success',{kind:'database',key}); e.target.reset(); }
+  catch(err) { status.textContent = 'Upload failed: '+err.message; }
+});
+async function loadActivity() {
+  const list = document.getElementById('activity-list');
+  const status = document.getElementById('activity-status');
+  list.innerHTML = '<div class="updates-empty">Loading activity…</div>';
+  try {
+    const result = await api('/api/activity');
+    const entries = result.entries || [];
+    list.innerHTML = entries.length ? entries.map(item=>`<article class="activity-entry"><strong>${esc(item.action)} · ${esc(item.target)}</strong><p>${esc(item.details || '')}</p><time>${esc(item.actor)} · ${esc(new Date(item.timestamp).toLocaleString())}</time></article>`).join('') : '<div class="updates-empty">No activity has been recorded yet.</div>';
+    status.textContent = `${entries.length} recent event${entries.length===1?'':'s'} · Shared activity history`;
+  } catch(err) { list.innerHTML = `<div class="updates-empty">Could not load activity: ${esc(err.message)}</div>`; status.textContent = 'Activity Monitor unavailable'; }
+}
+
 async function setUser() {
   try {
     const u = await api('/api/me');
     currentUser = u.user; canEdit = u.role === 'editor';
+    await loadDatabaseManifest();
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('account-name').textContent = `${u.user} (${u.role === 'editor' ? 'Editor' : 'Read only'})`;
     document.getElementById('start-menu-account').textContent = u.user;
     document.getElementById('start-menu-role').textContent = u.role === 'editor' ? 'Admin / Full Access' : 'Read-only Access';
     document.getElementById('upload-row').classList.toggle('visible', canEdit);
     document.getElementById('new-update-btn').style.display = canEdit ? 'inline-block' : 'none';
+    document.getElementById('start-databasemanager').style.display = canEdit ? 'flex' : 'none';
     renderNotifications();
     await loadUpdates({silent:true});
     if (!window.rustosUpdatePoll) window.rustosUpdatePoll = setInterval(() => { if (localStorage.getItem('rustos_token')) loadUpdates({silent:true}); }, 120000);
