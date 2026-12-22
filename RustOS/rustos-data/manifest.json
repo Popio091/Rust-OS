@@ -8,6 +8,10 @@
         {
           "key": "green-isles",
           "label": "Green Isles"
+        },
+        {
+          "key": "cash-city",
+          "label": "Cash City"
         }
       ]
     }
