@@ -4,7 +4,12 @@
     {
       "id": "locations",
       "label": "Locations",
-      "items": []
+      "items": [
+        {
+          "key": "green-isles",
+          "label": "Green Isles"
+        }
+      ]
     }
   ]
 }
