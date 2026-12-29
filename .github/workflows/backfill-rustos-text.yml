@@ -38,7 +38,7 @@ jobs:
           # Read the same master entry list used by the RustOS backend.
           with open("server.js", encoding="utf-8") as f:
               server_source = f.read()
-          match = re.search(r"const ITEM_KEYS = \[(.*?)\];", server_source, re.S)
+          match = re.search(r"(?:const|let) ITEM_KEYS = \[(.*?)\];", server_source, re.S)
           if not match:
               raise RuntimeError("Could not find ITEM_KEYS in server.js; stopping safely.")
           keys = re.findall(r"'([^']+)'", match.group(1))
@@ -67,6 +67,25 @@ jobs:
                   if exc.code == 422 and "already exists" in details.lower():
                       return {"already_exists": True}
                   raise RuntimeError(f"GitHub API {exc.code}: {details}") from exc
+
+          # Include entries created through RustOS Database Manager, not only hardcoded keys.
+          manifest_path = f"{PREFIX}/manifest.json"
+          manifest_url = (
+              f"{API}/repos/{REPO}/contents/"
+              f"{urllib.parse.quote(manifest_path, safe='/')}?"
+              f"ref={urllib.parse.quote(BRANCH, safe='')}"
+          )
+          manifest_file = request("GET", manifest_url, allow_missing=True)
+          if manifest_file:
+              try:
+                  manifest_data = json.loads(base64.b64decode(manifest_file.get("content", "")).decode("utf-8"))
+                  for category in manifest_data.get("categories", []):
+                      for item in category.get("items", []):
+                          key = item.get("key", "")
+                          if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,59}", key) and key not in keys:
+                              keys.append(key)
+              except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                  raise RuntimeError(f"Could not read Database Manager manifest safely: {exc}")
 
           template = """| Statistic | Details |
           | --- | --- |
