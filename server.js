@@ -139,6 +139,41 @@ async function githubPut(character, name, buffer, message) {
   return githubRequest('PUT', `/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/contents/${p}`, payload);
 }
 
+const DEFAULT_STATS_TABLE = `| Statistic | Details |
+| --- | --- |
+| Attack | |
+| Ranged Attack | |
+| Defense | |
+| Speed | |
+| Agility | |
+| Stamina | |
+| Durability | |
+| Intelligence | |
+| Combat Skill | |
+| Special Abilities | |
+| Weaknesses | |
+| Power Level | |
+`;
+
+// Ensure every database entry has a starter stats TXT without overwriting an existing TXT.
+async function ensureStatsTextFile(key, label = '') {
+  const filename = `${key}.txt`;
+  if (USE_GITHUB_STORAGE) {
+    const files = await githubList(key);
+    if (files.some(file => /\.txt$/i.test(file.name))) return false;
+    const title = String(label || key).trim() || key;
+    await githubPut(key, filename, Buffer.from(`# ${title}\n\n${DEFAULT_STATS_TABLE}`, 'utf8'), `RustOS: create stats TXT for ${key}`);
+    return true;
+  }
+  const dir = path.join(FILES, key);
+  fs.mkdirSync(dir, { recursive: true });
+  const existing = fs.readdirSync(dir).some(name => /\.txt$/i.test(name) && fs.statSync(path.join(dir, name)).isFile());
+  if (existing) return false;
+  const title = String(label || key).trim() || key;
+  fs.writeFileSync(path.join(dir, filename), `# ${title}\n\n${DEFAULT_STATS_TABLE}`, 'utf8');
+  return true;
+}
+
 // Build a short-lived text index for Global Search. GitHub mode uses one recursive
 // tree request and fetches text blobs in small batches instead of listing every folder.
 let searchIndexCache = { builtAt: 0, entries: [] };
@@ -477,11 +512,27 @@ const server = http.createServer(async (req, res) => {
       target.items.push({key,label});
       await writeDatabaseManifest(manifest);
       ITEM_KEYS.push(key);
-      if (!USE_GITHUB_STORAGE) fs.mkdirSync(path.join(FILES,key), {recursive:true});
+      const statsFileCreated = await ensureStatsTextFile(key, label);
       searchIndexCache.builtAt = 0;
-      await recordActivity(s.user, 'Created database entry', label, `Folder: ${target.label} · ID: ${key}`);
-      return json(res, 201, {ok:true,item:{key,label,category},manifest}, headers);
+      await recordActivity(s.user, 'Created database entry', label, `Folder: ${target.label} · ID: ${key}${statsFileCreated ? ' · Stats TXT created' : ' · Existing TXT kept'}`);
+      return json(res, 201, {ok:true,item:{key,label,category},statsFileCreated,manifest}, headers);
     }
+    if (u.pathname === '/api/admin/backfill-text-files' && req.method === 'POST') {
+      const s = requireEditor(req, res); if (!s) return;
+      const manifest = await readDatabaseManifest(); // Adds Database Manager entries to ITEM_KEYS.
+      const dynamicLabels = new Map(manifest.categories.flatMap(category => (category.items || []).map(item => [item.key, item.label])));
+      const created = [];
+      let skipped = 0;
+      for (const key of ITEM_KEYS) {
+        const wasCreated = await ensureStatsTextFile(key, dynamicLabels.get(key) || key);
+        if (wasCreated) created.push(`${key}/${key}.txt`);
+        else skipped++;
+      }
+      searchIndexCache.builtAt = 0;
+      await recordActivity(s.user, 'Checked stats TXT files', 'Database', `Created ${created.length}; already present ${skipped}; checked ${ITEM_KEYS.length}`);
+      return json(res, 200, {ok:true,created,skipped,checked:ITEM_KEYS.length}, headers);
+    }
+
     if (u.pathname === '/api/activity' && req.method === 'GET') {
       const s = requireAuth(req, res); if (!s) return;
       const entries = await readStoredJson(ACTIVITY_RELATIVE_PATH, []);
